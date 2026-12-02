@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
@@ -194,27 +195,20 @@ def read_input(filepath: Optional[Union[str, Path]] = None):
         else:
             blk_dict = blocks.setdefault(current_block, {})
             if current_block == "ORBITALS":
-                if value is None:
-                    blk_dict[key_upper] = []
-                elif isinstance(value, list):
-                    ints: List[int] = []
-                    for v in value:
-                        if isinstance(v, int):
-                            ints.append(v)
-                        elif isinstance(v, str) and v.strip().isdigit():
-                            ints.append(int(v))
-                        else:
-                            raise ValueError(
-                                f"Invalid MO list for {key} in ORBITALS block "
-                                f"at line {lineno}: {value!r}"
-                            )
-                    blk_dict[key_upper] = ints
-                elif isinstance(value, int):
-                    blk_dict[key_upper] = [value]
-                else:
-                    raise ValueError(
-                        f"Invalid ORBITALS entry for {key} at line {lineno}: {value!r}"
-                    )
+                # Orbital numbers are read from the text itself: the generic parser would turn
+                # "1" and "0" into True and False, and orbital 1 would be lost.
+                mos: List[Union[int, str]] = []
+                for tok in val_tokens:
+                    if tok.isdigit():
+                        mos.append(int(tok))
+                    elif re.fullmatch(r"\d+-\d+", tok):
+                        mos.append(tok)               # range, e.g. 2-7 (expanded in parser_mo)
+                    else:
+                        raise ValueError(
+                            f"Invalid MO list for {key} in ORBITALS block "
+                            f"at line {lineno}: {' '.join(val_tokens)}"
+                        )
+                blk_dict[key_upper] = mos
             elif key_upper == "PREDI_XY_PATH":
                 blk_dict.setdefault(key_upper, []).append(value)
             else:

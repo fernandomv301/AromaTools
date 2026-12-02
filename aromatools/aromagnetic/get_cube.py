@@ -293,6 +293,33 @@ def read_grid_info(path="grid_info.txt"):
                 info["mol_file"] = v
     return info
 
+# ---------------- symmetry unfolding ----------------
+def mirror_signs(calc_pts, full_pts, tol=1e-6):
+    """
+    For every point of the full grid, +1/-1 along x, y and z: -1 where the point is the mirror
+    image of a computed one along that axis (the grid was reduced by that reflection plane).
+    """
+    calc = np.array(calc_pts, float)
+    full = np.array(full_pts, float)
+    signs = np.ones((len(full), 3))
+    for k in range(3):
+        reduced = (calc[:, k].min() >= -tol) and (full[:, k].min() < -tol) \
+                  and np.isclose(calc[:, k].max(), full[:, k].max(), atol=tol)
+        if reduced:
+            signs[full[:, k] < -tol, k] = -1.0
+    return signs
+
+def unfold_tensors(calc_tensors, idx_full, signs):
+    """
+    Shielding tensors on the full grid from those of the computed points. A point obtained by
+    the reflections M = diag(signs) of a computed point r has sigma(M r) = M sigma(r) M, so the
+    off-diagonal elements that couple a reflected axis with a non-reflected one change sign.
+    The induced field must be built from these tensors: copying the components of B_ind to the
+    reflected points gives the wrong sign to components perpendicular to the external field.
+    """
+    T = np.asarray(calc_tensors, float)[np.asarray(idx_full, int)]
+    return T * signs[:, :, None] * signs[:, None, :]
+
 # -------- mapear grid reducida a grid completa --------
 def build_full_mapping(calc_pts, full_pts, tol=1e-6):
     calc = np.array(calc_pts, float)
@@ -443,20 +470,16 @@ def main():
     
     print(f"[ok] Found {len(T)} shielding tensors!")
 
-    Bx_red, By_red, Bz_red = bind_from_T(T, B)
     _, full_pts = read_xpts(full_xyz)
     idx_full, shape_full, origin_ang, steps_ang = build_full_mapping(calc_pts, full_pts)
-    NICS_read = nics(T)
-    NICS_FULL = [NICS_read[i] for i in idx_full]
+    T_full = unfold_tensors(T, idx_full, mirror_signs(calc_pts, full_pts))
+    NICS_FULL = nics(T_full)
+    Bx_full, By_full, Bz_full = bind_from_T(T_full, B)
     Nx_full, Ny_full, Nz_full = shape_full
     Ox_ang, Oy_ang, Oz_ang = origin_ang
     dx_ang, dy_ang, dz_ang = steps_ang
 
     print(f"Full grid shape : (Nx,Ny,Nz)=({Nx_full},{Ny_full},{Nz_full})  points={len(full_pts)}")
-
-    Bx_full = [Bx_red[i] for i in idx_full]
-    By_full = [By_red[i] for i in idx_full]
-    Bz_full = [Bz_red[i] for i in idx_full]
 
     total_full = Nx_full * Ny_full * Nz_full
     if len(Bx_full) != total_full:

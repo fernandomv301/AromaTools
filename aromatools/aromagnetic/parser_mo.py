@@ -120,9 +120,11 @@ def parse_gaussian_bind(prefix, expected, spec, others_labels=None, Bext=(0.0, 0
             lbl: (np.zeros(expected), np.zeros(expected), np.zeros(expected))
             for lbl in all_labels
         }
+    elif comp == "tensor":
+        out = {lbl: np.zeros((expected, 3, 3)) for lbl in all_labels}
     else:
         if comp not in {"x", "y", "z"}:
-            raise ValueError("component must be one of: 'x', 'y', 'z', 'xyz'")
+            raise ValueError("component must be one of: 'x', 'y', 'z', 'xyz', 'tensor'")
         comp_idx = {"x": 0, "y": 1, "z": 2}[comp]
         out = {lbl: np.zeros(expected, float) for lbl in all_labels}
     touched = set()
@@ -178,7 +180,9 @@ def parse_gaussian_bind(prefix, expected, spec, others_labels=None, Bext=(0.0, 0
                         touched.add(idx)
                         for lbl in all_labels:
                             Bind = -acc[lbl] @ Bext
-                            if comp == "xyz":
+                            if comp == "tensor":
+                                out[lbl][idx] = acc[lbl]
+                            elif comp == "xyz":
                                 bx, by, bz = out[lbl]
                                 bx[idx], by[idx], bz[idx] = Bind
                             else:
@@ -206,11 +210,14 @@ def parse_gaussian_bind(prefix, expected, spec, others_labels=None, Bext=(0.0, 0
                 if len(vals) < 9:
                     continue
 
+                # NBO columns: XX XY XZ YX YY YZ ZX ZY ZZ. NBO labels the two indices in the
+                # opposite order to Gaussian ("YZ" of NBO is "ZY" of Gaussian), so the matrix is
+                # transposed to follow the convention of get_cube (B_ind = -sigma . B_ext).
                 sigma_mo = np.array(
                     [
-                        [vals[0], vals[1], vals[2]],
-                        [vals[3], vals[4], vals[5]],
-                        [vals[6], vals[7], vals[8]],
+                        [vals[0], vals[3], vals[6]],
+                        [vals[1], vals[4], vals[7]],
+                        [vals[2], vals[5], vals[8]],
                     ],
                     float,
                 )

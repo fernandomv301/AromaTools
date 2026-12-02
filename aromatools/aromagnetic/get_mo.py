@@ -478,14 +478,14 @@ def run_mo_grid(cfg, name, spec, others_labels, labels):
     idx_full, shape_full, origin_ang, steps_ang = build_full_mapping(calc_pts, full_pts)
     ox, oy, oz = np.array(origin_ang) * ANG2BOHR
     dx, dy, dz = np.array(steps_ang) * ANG2BOHR
-    bind_data = parser_mo.parse_gaussian_bind(
+    tensor_data = parser_mo.parse_gaussian_bind(
         name,
         expected,
         spec,
         others_labels=others_labels,
         Bext=Bext,
         da_max=da_max,
-        component="xyz"
+        component="tensor"
     )
 
     nics_data = parser_mo.parse_gaussian_nics(
@@ -496,15 +496,14 @@ def run_mo_grid(cfg, name, spec, others_labels, labels):
         da_max=da_max
     )
 
-    _validate_xyz_lengths(name, expected, labels, bind_data, "Bind")
+    _validate_vector_lengths(name, expected, labels, tensor_data, "shielding tensor")
     _validate_vector_lengths(name, expected, labels, nics_data, "NICS")
+    signs = mirror_signs(calc_pts, full_pts)
 
     generated_cubes = []
     for label in labels:
-        Bx_red, By_red, Bz_red = bind_data[label]
-        Bx = [Bx_red[i] for i in idx_full]
-        By = [By_red[i] for i in idx_full]
-        Bz = [Bz_red[i] for i in idx_full]
+        # With a grid reduced by symmetry, the orbitals of a degenerate set must be in the same group.
+        Bx, By, Bz = bind_from_T(unfold_tensors(tensor_data[label], idx_full, signs), Bext)
         NICS = [nics_data[label][i] for i in idx_full]
         shape_out, origin_out, steps_out, Bx_out = pad_vis(
             shape_full, (ox, oy, oz), (dx, dy, dz), Bx, pad_to=3
