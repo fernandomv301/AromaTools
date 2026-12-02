@@ -157,6 +157,18 @@ For example, for an axis of length $l = 8.0$ Ã…, 19 points give a step of 0.44 Ã
 !!! note
     The lengths $l$ in `grid_info.txt` are those of the region that is actually calculated. If the molecule has mirror planes, the program calculates only part of the box and completes the rest by symmetry, so $l$ and $N$ refer to the calculated part. The step is the same in the complete grid.
 
+### Direction of the external magnetic field
+
+The external magnetic field is set with `EXTERNAL_FIELD Bx By Bz` in the `BEGIN_GRID` block. For planar molecules it is usually applied perpendicular to the molecular plane. For three-dimensional systems, where the relevant orientation is not evident, examine the three Cartesian orientations, referred to the oriented geometry (`<NAME_MOLECULE>_oriented.xyz`), and analyze in each case the component of $B^{ind}$ parallel to the field:
+
+| `EXTERNAL_FIELD` | Field along | Parallel component |
+|------------------|-------------|--------------------|
+| `1.0 0.0 0.0` | x | `<NAME_MOLECULE>B_ind_x.cube` |
+| `0.0 1.0 0.0` | y | `<NAME_MOLECULE>B_ind_y.cube` |
+| `0.0 0.0 1.0` | z | `<NAME_MOLECULE>B_ind_z.cube` |
+
+The Gaussian or ORCA calculations do not have to be repeated, because the shielding tensor is already known at every point of the grid: change `EXTERNAL_FIELD` and run `amg get` (or `amg mo`) again. The new cube files have the same names and overwrite the previous ones, so work on a copy of the folder or rename them first. NICS does not depend on the direction of the field.
+
 ### Isolines and isosurfaces of the induced magnetic field
 
 The induced magnetic field ($B^{ind}_{z}$) calculated on the grid can be displayed in two complementary ways:
