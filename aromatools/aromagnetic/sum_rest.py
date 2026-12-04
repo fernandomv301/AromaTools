@@ -53,29 +53,30 @@ def write_vtk_scalar(path, header_lines, data):
 def read_cube(path):
     with open(path, "r") as f:
         lines = f.readlines()
-    header = lines[:6]
-    nx = int(header[3].split()[0])
-    ny = int(header[4].split()[0])
-    nz = int(header[5].split()[0])
+    # header = 2 comment lines + origin line + 3 axis lines + one line per atom
+    natoms = int(lines[2].split()[0])
+    nheader = 6 + abs(natoms)
+    if natoms < 0:  # orbital cubes have an extra line after the atoms
+        nheader += 1
+    nx = int(lines[3].split()[0])
+    ny = int(lines[4].split()[0])
+    nz = int(lines[5].split()[0])
     npts = nx * ny * nz
     data = []
-    for l in lines[6:]:
+    for l in lines[nheader:]:
         data.extend([float(x) for x in l.split()])
     if len(data) != npts:
         raise SystemExit("ERROR: Number of points does not match in cube file")
-    return lines[:6], (nx, ny, nz), np.array(data)
+    return lines[:nheader], (nx, ny, nz), np.array(data)
 
 
 def write_cube(path, header, data):
+    # one value per line, as in the cubes written by amg get / amg mo
     with open(path, "w") as f:
         for l in header:
             f.write(l)
-        for i, v in enumerate(data):
-            f.write(f"{v:13.6e}")
-            if (i + 1) % 6 == 0:
-                f.write("\n")
-        if len(data) % 6 != 0:
-            f.write("\n")
+        for v in data:
+            f.write(f"{v:13.6e}\n")
 
 
 def main():
