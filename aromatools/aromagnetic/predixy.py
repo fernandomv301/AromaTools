@@ -16,7 +16,7 @@ from pathlib import Path as _Path
 
 from .amg_write_inputs import make_inputs, flatten_cfg
 from .amg_read_input import read_input
-from .tools import orient, _parse_heights
+from .tools import orient, _parse_heights, _truthy
 from .check_out import check_file as _check_file
 
 # ============================================================
@@ -35,6 +35,21 @@ def _prefix(name, height, path_idx=None):
     if path_idx is not None:
         return f"{name}_prediXY_p{path_idx:02d}_{tag}"
     return f"{name}_prediXY_{tag}"
+
+
+def _is_ch_only(symbols):
+    return all(s.upper() in ("C", "H") for s in symbols)
+
+
+def _warn_if_not_planar(coords, tol=0.1):
+    """NICSzz is the out-of-plane component only if the molecule lies in the XY plane."""
+    dev = float(np.abs(coords[:, 2] - coords[:, 2].mean()).max())
+    if dev > tol:
+        print(
+            f"[WARN] The molecule is not planar (largest deviation from the XY plane: {dev:.2f} Å).\n"
+            "       NICSzz is the z component of the oriented molecule, not the component\n"
+            "       perpendicular to each ring."
+        )
 
 
 def _parse_path_input(raw):
@@ -150,7 +165,7 @@ def _build_knot_graph(cycles):
 def find_knot_path_auto(cycles, centers):
     """
     AUTO path: Gershoni-Poranne 2020 strategy.
-    Only works for linear catacondensed systems (exactly 2 terminal rings).
+    Only works for unbranched catacondensed systems (exactly 2 terminal rings).
     Raises SystemExit with a helpful message if the molecule is branched.
     """
     knot_G    = _build_knot_graph(cycles)
@@ -158,7 +173,7 @@ def find_knot_path_auto(cycles, centers):
 
     if len(terminals) != 2:
         raise SystemExit(
-            f"\nERROR: PREDI_XY_PATH AUTO only works for linear catacondensed systems.\n"
+            f"\nERROR: PREDI_XY_PATH AUTO only works for unbranched catacondensed systems.\n"
             f"Found {len(terminals)} terminal ring(s) — expected exactly 2.\n\n"
             f"For branched or pericondensed systems (e.g. pyrene, coronene),\n"
             f"run  'amg rings'  first to see the ring numbering, then set:\n"
@@ -412,7 +427,8 @@ def rings_info():
 #  Metadata
 # ============================================================
 
-def _save_meta(name, path_indices, key_pts, heights, batch_size, n_pts_total, batch_records, path_idx=None):
+def _save_meta(name, path_indices, key_pts, heights, batch_size, n_pts_total, batch_records,
+               path_idx=None, pseudo_pi=False):
     suffix    = f"_p{path_idx:02d}" if path_idx is not None else ""
     meta_file = f"{name}_prediXY{suffix}_path.txt"
     with open(meta_file, "w", encoding="utf-8") as f:
@@ -423,6 +439,7 @@ def _save_meta(name, path_indices, key_pts, heights, batch_size, n_pts_total, ba
         f.write(f"n_keypts {len(key_pts)}\n")
         f.write(f"batch_size {batch_size}\n")
         f.write(f"n_pts_total {n_pts_total}\n")
+        f.write(f"pseudo_pi {int(pseudo_pi)}\n")
         for k, p in enumerate(key_pts):
             f.write(f"keypt {k} {p[0]:.8f} {p[1]:.8f} {p[2]:.8f}\n")
         for h, b, start, end in batch_records:
@@ -446,6 +463,7 @@ def _load_meta(name, path_idx=None):
     batch_size    = 80
     n_pts_total   = 0
     batch_records = []
+    pseudo_pi     = None      # not recorded by earlier versions
 
     with open(meta_file, "r", encoding="utf-8") as f:
         for line in f:
@@ -464,6 +482,8 @@ def _load_meta(name, path_idx=None):
                 batch_size = int(parts[1])
             elif key == "n_pts_total":
                 n_pts_total = int(parts[1])
+            elif key == "pseudo_pi":
+                pseudo_pi = bool(int(parts[1]))
             elif key == "keypt":
                 key_pts.append(
                     np.array([float(parts[2]), float(parts[3]), float(parts[4])])
@@ -471,7 +491,7 @@ def _load_meta(name, path_idx=None):
             elif key == "batch":
                 batch_records.append((parts[1], int(parts[2]), int(parts[3]), int(parts[4])))
 
-    return key_pts, path_indices, heights, step, batch_size, n_pts_total, batch_records
+    return key_pts, path_indices, heights, step, batch_size, n_pts_total, batch_records, pseudo_pi
 
 
 # ============================================================
@@ -504,6 +524,12 @@ def run_predixy_prepare(cfg, ats, coords, name,
     print(f"Paths          : {len(all_paths)}")
     print(f"Heights (Å)    : {heights}")
     print(f"Batch size     : {batch_size} DA/input")
+
+    # get_profile.py applies the pseudo-π model to the inputs of CH-only molecules
+    pseudo_pi = bool(pseudo_pi_flag) and _is_ch_only(symbols)
+    if pseudo_pi:
+        print("Model          : pseudo-π")
+    _warn_if_not_planar(coords)
 
     cfg_flat = flatten_cfg(cfg, section="GRID")
 
@@ -560,6 +586,7 @@ def run_predixy_prepare(cfg, ats, coords, name,
         meta = _save_meta(
             name, path_indices, key_pts, heights,
             batch_size, n_total, batch_records, path_idx=p_label,
+            pseudo_pi=pseudo_pi,
         )
         print(f"  [ok] metadata → {meta}")
 
@@ -574,7 +601,8 @@ _OVERLAY_COLORS = [
 ]
 
 
-def _plot_predixy_overlay(name, all_collected, interactive=False):
+def _plot_predixy_overlay(name, all_collected, interactive=False,
+                          ylabel="NICS", suffix="", tag=""):
     """
     all_collected : list of (path_idx, collected)
     collected     : list of (h, dist, nics)
@@ -584,7 +612,7 @@ def _plot_predixy_overlay(name, all_collected, interactive=False):
 
     for h in all_heights:
         h_tag  = f"h{h:.2f}".replace(".", "p")
-        prefix = f"{name}_prediXY_overlay_{h_tag}"
+        prefix = f"{name}_prediXY_overlay_{h_tag}{suffix}"
 
         fig, ax = plt.subplots(figsize=(9, 4))
         ax.axhline(0, color="black", linewidth=0.6, linestyle="--")
@@ -597,8 +625,8 @@ def _plot_predixy_overlay(name, all_collected, interactive=False):
                     break
 
         ax.set_xlabel("Path distance (Å)")
-        ax.set_ylabel("NICS (ppm)")
-        ax.set_title(f"{name} — PREDI-XY overlay  (h = {h:.2f} Å)")
+        ax.set_ylabel(f"{ylabel} (ppm)")
+        ax.set_title(f"{name} — PREDI-XY overlay  (h = {h:.2f} Å){tag}")
         ax.legend(loc="best", fontsize=8)
         fig.tight_layout()
         png_name = f"{prefix}.png"
@@ -619,14 +647,14 @@ def _plot_predixy_overlay(name, all_collected, interactive=False):
                             line=dict(width=2),
                             hovertemplate=(
                                 f"[{p_label}] dist: %{{x:.3f}} Å"
-                                "<br>NICS: %{y:.3f} ppm<extra></extra>"
+                                f"<br>{ylabel}: " "%{y:.3f} ppm<extra></extra>"
                             ),
                         ))
                         break
             fig_px.update_layout(
                 xaxis_title="Path distance (Å)",
-                yaxis_title="NICS (ppm)",
-                title=f"{name} — PREDI-XY overlay  (h = {h:.2f} Å)",
+                yaxis_title=f"{ylabel} (ppm)",
+                title=f"{name} — PREDI-XY overlay  (h = {h:.2f} Å){tag}",
             )
             html_name = f"{prefix}.html"
             fig_px.write_html(html_name)
@@ -643,11 +671,12 @@ _3D_COLORS = [
 ]
 
 
-def _plot_predixy_3d(name, collected, interactive=False, mol_data=None):
+def _plot_predixy_3d(name, collected, interactive=False, mol_data=None,
+                     ylabel="NICS", suffix="", tag=""):
     """
     collected : list of (height, dist_list, nics_list, xy_arr).
     X,Y = actual molecular XY coordinates of each scan point.
-    Z   = NICS value.
+    Z   = NICS (or NICSzz) value.
     mol_data  : optional dict with keys 'coords', 'bonds' for the molecular skeleton.
     """
     from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
@@ -655,7 +684,7 @@ def _plot_predixy_3d(name, collected, interactive=False, mol_data=None):
     all_nics_flat = [n for _, _, nics, _ in collected for n in nics]
     z_mol = min(all_nics_flat) - 1.0
 
-    png_name = f"{name}_prediXY_3D.png"
+    png_name = f"{name}_prediXY_3D{suffix}.png"
     fig_mpl  = plt.figure(figsize=(9, 7))
     ax       = fig_mpl.add_subplot(111, projection="3d")
 
@@ -681,8 +710,8 @@ def _plot_predixy_3d(name, collected, interactive=False, mol_data=None):
 
     ax.set_xlabel("X (Å)")
     ax.set_ylabel("Y (Å)")
-    ax.set_zlabel("NICS (ppm)")
-    ax.set_title(f"{name} — PREDI-XY 3D")
+    ax.set_zlabel(f"{ylabel} (ppm)")
+    ax.set_title(f"{name} — PREDI-XY 3D{tag}")
     if len(collected) > 1:
         ax.legend(loc="best", fontsize=8)
     fig_mpl.tight_layout()
@@ -718,7 +747,7 @@ def _plot_predixy_3d(name, collected, interactive=False, mol_data=None):
                     colorscale="RdBu_r",
                     reversescale=True,
                     width=6,
-                    colorbar=dict(title="NICS (ppm)"),
+                    colorbar=dict(title=f"{ylabel} (ppm)"),
                 )
             else:
                 line_kw = dict(color=_3D_COLORS[i % len(_3D_COLORS)], width=5)
@@ -731,8 +760,8 @@ def _plot_predixy_3d(name, collected, interactive=False, mol_data=None):
                 line=line_kw,
                 hovertemplate=(
                     f"h = {h:.2f} Å<br>"
-                    "X: %{{x:.3f}} Å<br>Y: %{{y:.3f}} Å<br>"
-                    "NICS: %{{z:.3f}} ppm<extra></extra>"
+                    "X: %{x:.3f} Å<br>Y: %{y:.3f} Å<br>"
+                    f"{ylabel}: " "%{z:.3f} ppm<extra></extra>"
                 ),
             ))
 
@@ -749,11 +778,11 @@ def _plot_predixy_3d(name, collected, interactive=False, mol_data=None):
             scene=dict(
                 xaxis=dict(**_ax_clean, title="X (Å)"),
                 yaxis=dict(**_ax_clean, title="Y (Å)"),
-                zaxis=dict(**_ax_clean, title="NICS (ppm)"),
+                zaxis=dict(**_ax_clean, title=f"{ylabel} (ppm)"),
             ),
-            title=f"{name} — PREDI-XY 3D",
+            title=f"{name} — PREDI-XY 3D{tag}",
         )
-        html_3d = f"{name}_prediXY_3D.html"
+        html_3d = f"{name}_prediXY_3D{suffix}.html"
         fig_px.write_html(html_3d)
         return png_name, html_3d
 
@@ -764,21 +793,87 @@ def _plot_predixy_3d(name, collected, interactive=False, mol_data=None):
 #  ANALYZE  (amg get)
 # ============================================================
 
-def _analyze_one_path(name, path_idx, prog, n_real, interactive,
-                      read_gaussian_fn, read_orca_fn):
-    """Analyze a single PREDI-XY path. Returns list of (h, dist, nics)."""
-    key_pts, path_indices, heights, step, batch_size, n_pts_total, batch_records = \
+def _read_dummy_shieldings(out_file, prog, n_points):
+    """
+    Return the (isotropic, zz) shielding of the n_points ghost atoms of one output.
+    """
+    from .get_results import read_gaussian_dummy_diags, read_orca_dummy_diags
+
+    if "gaussian" in prog:
+        data  = read_gaussian_dummy_diags([out_file])
+        pairs = [(d["iso"], d["zz"]) for d in data]
+        ok    = len(pairs) == n_points and all(iso is not None for iso, _ in pairs)
+    elif "orca" in prog:
+        # The ghost atoms are the last atoms of the input. Counting them from the end
+        # does not depend on the number of real atoms, which the pseudo-π model changes.
+        diags = read_orca_dummy_diags([out_file], 0)
+        ok    = len(diags) >= n_points
+        pairs = [((xx + yy + zz) / 3.0, zz) for xx, yy, zz in diags[-n_points:]]
+    else:
+        raise SystemExit("ERROR: PROGRAM must be GAUSSIAN or ORCA.")
+
+    if not ok:
+        raise SystemExit(
+            f"ERROR: {out_file}: could not read the shielding tensor of the "
+            f"{n_points} ghost atoms. Check that the calculation finished."
+        )
+    return pairs
+
+
+def _plot_predixy_line(prefix, dist, values, ylabel, title, interactive=False):
+    """Plot one quantity along the path. Returns the names of the files written."""
+    png_name = f"{prefix}.png"
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.plot(dist, values, color="steelblue", linewidth=1.5)
+    ax.axhline(0, color="black", linewidth=0.6, linestyle="--")
+    ax.set_xlabel("Path distance (Å)")
+    ax.set_ylabel(f"{ylabel} (ppm)")
+    ax.set_title(title)
+    fig.tight_layout()
+    fig.savefig(png_name, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+    names = [png_name]
+    if interactive:
+        import plotly.graph_objects as go
+        fig_px = go.Figure()
+        fig_px.add_trace(go.Scatter(
+            x=dist, y=values, mode="lines",
+            line=dict(color="steelblue", width=2),
+            hovertemplate=f"dist: " "%{x:.3f} Å<br>" f"{ylabel}: " "%{y:.3f} ppm<extra></extra>",
+        ))
+        fig_px.add_hline(y=0, line=dict(color="black", width=1, dash="dash"))
+        fig_px.update_layout(
+            xaxis_title="Path distance (Å)",
+            yaxis_title=f"{ylabel} (ppm)",
+            title=title,
+        )
+        html_name = f"{prefix}.html"
+        fig_px.write_html(html_name)
+        names.append(html_name)
+    return names
+
+
+def _analyze_one_path(name, path_idx, prog, interactive, pseudo_pi_default):
+    """
+    Analyze a single PREDI-XY path.
+    Returns (list of (h, dist, nics, nics_zz, xy), pseudo_pi).
+    """
+    key_pts, path_indices, heights, step, batch_size, n_pts_total, batch_records, pseudo_pi = \
         _load_meta(name, path_idx=path_idx)
+    if pseudo_pi is None:
+        pseudo_pi = pseudo_pi_default
+    tag = "  [pseudo-π]" if pseudo_pi else ""
 
     if not batch_records:
         print(f"[warn] metadata for path {path_idx} has no batch records — skipping")
-        return []
+        return [], pseudo_pi
 
     pts_plane, cum_dist = interpolate_path(key_pts, step=step)
     p_label = f"p{path_idx:02d}" if path_idx is not None else None
 
     print(f"\n{'--- ' if p_label else ''}PREDI-XY path: "
-          f"{' → '.join(str(i) for i in path_indices)}")
+          f"{' → '.join(str(i) for i in path_indices)}{tag}")
 
     collected = []
 
@@ -794,7 +889,7 @@ def _analyze_one_path(name, path_idx, prog, n_real, interactive,
             print(f"  [warn] No batches for height {h:.2f} Å — skipping")
             continue
 
-        iso_all = []
+        shieldings = []
         for b, start, end in h_batches:
             batch_prefix = f"{prefix}_b{b:04d}"
             out_file = None
@@ -809,77 +904,49 @@ def _analyze_one_path(name, path_idx, prog, n_real, interactive,
                 )
             if not _check_file(_Path(out_file)).startswith("OK"):
                 print(f"[WARN] {out_file}: calculation did not terminate normally")
-            if "gaussian" in prog:
-                iso_all.extend(read_gaussian_fn([out_file]))
-            elif "orca" in prog:
-                iso_all.extend(read_orca_fn([out_file], n_real))
-            else:
-                raise SystemExit("ERROR: PROGRAM must be GAUSSIAN or ORCA.")
+            shieldings.extend(_read_dummy_shieldings(out_file, prog, end - start + 1))
 
-        n_use = min(len(cum_dist), len(iso_all))
-        nics  = [-float(v) for v in iso_all[:n_use]]
-        dist  = list(cum_dist[:n_use])
-        xy    = pts_plane[:n_use, :2].copy()
-        collected.append((h, dist, nics, xy))
+        n_use   = min(len(cum_dist), len(shieldings))
+        nics    = [-float(iso) for iso, _ in shieldings[:n_use]]
+        nics_zz = [-float(zz) for _, zz in shieldings[:n_use]]
+        dist    = list(cum_dist[:n_use])
+        xy      = pts_plane[:n_use, :2].copy()
+        collected.append((h, dist, nics, nics_zz, xy))
 
         csv_name = f"{prefix}.csv"
         with open(csv_name, "w", encoding="utf-8") as f:
-            f.write("dist_A,NICS_ppm\n")
-            for d, n in zip(dist, nics):
-                f.write(f"{d:.8f},{n:.8f}\n")
+            f.write("dist_A,NICS_ppm,NICSzz_ppm\n")
+            for d, n, z in zip(dist, nics, nics_zz):
+                f.write(f"{d:.8f},{n:.8f},{z:.8f}\n")
 
-        png_name = f"{prefix}.png"
-        fig, ax = plt.subplots(figsize=(8, 4))
-        ax.plot(dist, nics, color="steelblue", linewidth=1.5)
-        ax.axhline(0, color="black", linewidth=0.6, linestyle="--")
-        ax.set_xlabel("Path distance (Å)")
-        ax.set_ylabel("NICS (ppm)")
-        ax.set_title(f"{name} — PREDI-XY  (h = {h:.2f} Å)"
-                     + (f"  [{p_label}]" if p_label else ""))
-        fig.tight_layout()
-        fig.savefig(png_name, dpi=200, bbox_inches="tight")
-        plt.close(fig)
+        title = (f"{name} — PREDI-XY  (h = {h:.2f} Å)"
+                 + (f"  [{p_label}]" if p_label else "") + tag)
+        written = [csv_name]
+        written += _plot_predixy_line(prefix, dist, nics, "NICS", title, interactive)
+        written += _plot_predixy_line(f"{prefix}_zz", dist, nics_zz, "NICSzz", title, interactive)
 
-        out_files_str = f"{csv_name}, {png_name}"
-        if interactive:
-            import plotly.graph_objects as go
-            fig_px = go.Figure()
-            fig_px.add_trace(go.Scatter(
-                x=dist, y=nics, mode="lines",
-                line=dict(color="steelblue", width=2),
-                hovertemplate="dist: %{x:.3f} Å<br>NICS: %{y:.3f} ppm<extra></extra>",
-            ))
-            fig_px.add_hline(y=0, line=dict(color="black", width=1, dash="dash"))
-            fig_px.update_layout(
-                xaxis_title="Path distance (Å)",
-                yaxis_title="NICS (ppm)",
-                title=f"{name} — PREDI-XY  (h = {h:.2f} Å)"
-                      + (f"  [{p_label}]" if p_label else ""),
-            )
-            html_name = f"{prefix}.html"
-            fig_px.write_html(html_name)
-            out_files_str += f", {html_name}"
+        print(f"  [ok] h={h:.2f} Å → {', '.join(written)}  ({n_use} pts)")
 
-        print(f"  [ok] h={h:.2f} Å → {out_files_str}  ({n_use} pts)")
-
-    return collected
+    return collected, pseudo_pi
 
 
 def run_predixy_analyze(cfg, name, program, xyz_file, n_real, interactive=False):
-    from .get_results import read_gaussian_bq_isotropic, read_orca_dummy_isotropic
-
     prog = program.lower()
 
     print(f"\n=== PREDI-XY (analyze) ===")
     print(f"Molecule : {name}  |  Program : {program}")
 
     mol_data = None
+    pseudo_pi_default = False
     if xyz_file and os.path.isfile(str(xyz_file)):
         ats_viz, _, _, _, _ = orient(str(xyz_file), margin=0.0)
         coords_viz  = ats_viz.get_positions()
         symbols_viz = ats_viz.get_chemical_symbols()
         _, _, _, bond_edges_viz = _get_rings_and_edges(symbols_viz, coords_viz)
         mol_data = {"coords": coords_viz, "bonds": bond_edges_viz}
+        pseudo_pi_default = (_truthy(cfg.get("general", {}).get("PSEUDO_PI", "NO"))
+                             and _is_ch_only(symbols_viz))
+        _warn_if_not_planar(coords_viz)
 
     # Discover metadata files: single-path (old naming) or multi-path (p00, p01, …)
     all_path_indices = []
@@ -900,25 +967,33 @@ def run_predixy_analyze(cfg, name, program, xyz_file, n_real, interactive=False)
 
     all_collected = []
     for path_idx in all_path_indices:
-        collected = _analyze_one_path(
-            name, path_idx, prog, n_real, interactive,
-            read_gaussian_bq_isotropic, read_orca_dummy_isotropic,
+        collected, pseudo_pi = _analyze_one_path(
+            name, path_idx, prog, interactive, pseudo_pi_default
         )
         if collected:
-            all_collected.append((path_idx, collected))
+            all_collected.append((path_idx, collected, pseudo_pi))
 
-    for path_idx, collected in all_collected:
-        p_label = f"p{path_idx:02d}" if path_idx is not None else None
-        suffix  = f"_{p_label}" if p_label else ""
-        png_3d, html_3d = _plot_predixy_3d(
-            f"{name}{suffix}", collected, interactive=interactive, mol_data=mol_data
-        )
-        msg = f"[ok] 3D{suffix} → {png_3d}"
-        if html_3d:
-            msg += f", {html_3d}"
-        print(msg)
+    # The same plots for the isotropic NICS and for NICSzz
+    for column, ylabel, suffix in ((2, "NICS", ""), (3, "NICSzz", "_zz")):
+        selected = []
+        for path_idx, collected, pseudo_pi in all_collected:
+            tag     = "  [pseudo-π]" if pseudo_pi else ""
+            series  = [(item[0], item[1], item[column], item[4]) for item in collected]
+            selected.append((path_idx, series))
+            p_label = f"p{path_idx:02d}" if path_idx is not None else None
+            label   = f"_{p_label}" if p_label else ""
+            png_3d, html_3d = _plot_predixy_3d(
+                f"{name}{label}", series, interactive=interactive, mol_data=mol_data,
+                ylabel=ylabel, suffix=suffix, tag=tag,
+            )
+            msg = f"[ok] 3D{label} → {png_3d}"
+            if html_3d:
+                msg += f", {html_3d}"
+            print(msg)
 
-    if len(all_collected) > 1:
-        _plot_predixy_overlay(name, all_collected, interactive=interactive)
+        if len(selected) > 1:
+            tag = "  [pseudo-π]" if all_collected[0][2] else ""
+            _plot_predixy_overlay(name, selected, interactive=interactive,
+                                  ylabel=ylabel, suffix=suffix, tag=tag)
 
     print("\nDone.")

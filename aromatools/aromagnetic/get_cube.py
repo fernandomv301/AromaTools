@@ -13,6 +13,7 @@ from ase.data import atomic_numbers
 # AromaTools modules
 from .amg_read_input import read_input
 from .check_out import check_file as _check_file
+from .tools import model_real_atoms, orca_real_atoms
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
@@ -170,6 +171,11 @@ def real_atoms(xyz_path):
     except Exception:
         raise ValueError("There's no number of atoms in the XZY file!!")
     
+def read_xyz_symbols(xyz_path, n_atoms):
+    with open(xyz_path, "r", encoding="utf-8", errors="ignore") as f:
+        lines = f.readlines()
+    return [l.split()[0] for l in lines[2:2 + n_atoms]]
+
 def read_tens_orca(prefix, expected=None, n_real_atoms=0):
     outs = find_outs(prefix)
     if not outs:
@@ -210,9 +216,10 @@ def read_tens_orca(prefix, expected=None, n_real_atoms=0):
                 i = j + 4
                 continue
             i += 1
-        if len(sigmas_this_file) <= n_real_atoms:
+        n_real = orca_real_atoms(path, n_real_atoms)
+        if len(sigmas_this_file) <= n_real:
             continue
-        dummies = sigmas_this_file[n_real_atoms:]
+        dummies = sigmas_this_file[n_real:]
         T_all.extend(dummies)
     if expected is not None and len(T_all) != expected:
         raise RuntimeError(
@@ -458,7 +465,9 @@ def main():
         if "gaussian" in prog:
             T = read_tens_g16(name, expected=expected)
         elif "orca" in prog:
-            T = read_tens_orca(name, expected=expected, n_real_atoms=n_real)
+            symbols = read_xyz_symbols(mol_file, n_real)
+            n_model = model_real_atoms(symbols, _truthy(general.get("PSEUDO_PI", "NO")))
+            T = read_tens_orca(name, expected=expected, n_real_atoms=n_model)
         else:
             raise SystemExit("This software only has support with Gaussian 16 and Orca version 6.1")
     except RuntimeError as e:

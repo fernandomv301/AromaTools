@@ -20,7 +20,7 @@ from ase import io as ase_io
 from pathlib import Path as _Path
 
 from .amg_read_input import read_input
-from .tools import _truthy, _parse_heights
+from .tools import _truthy, _parse_heights, model_real_atoms, orca_real_atoms
 from .check_out import check_file as _check_file
 
 
@@ -131,7 +131,7 @@ def read_orca_dummy_diags(out_files, n_real_atoms):
     diags = []
     for fn in out_files:
         all_diags = _parse_orca_tensors(fn)
-        diags.extend(all_diags[n_real_atoms:])
+        diags.extend(all_diags[orca_real_atoms(fn, n_real_atoms):])
     return diags
 
 
@@ -140,7 +140,7 @@ def read_orca_dummy_isotropic(out_files, n_real_atoms):
     iso = []
     for fn in out_files:
         all_diags = _parse_orca_tensors(fn)
-        for xx, yy, zz in all_diags[n_real_atoms:]:
+        for xx, yy, zz in all_diags[orca_real_atoms(fn, n_real_atoms):]:
             iso.append((xx + yy + zz) / 3.0)
     return iso
 
@@ -580,7 +580,8 @@ def main(interactive=False):
     if not xyz_file or not os.path.isfile(xyz_file):
         raise SystemExit("ERROR: MOLECULAR_COORDINATES must exist for profile analysis.")
 
-    n_real = len(ase_io.read(xyz_file, index=0))
+    n_real = model_real_atoms(ase_io.read(xyz_file, index=0).get_chemical_symbols(),
+                              _truthy(general.get("PSEUDO_PI", "NO")))
 
     vp_on = "VP" in cfg and bool(cfg["VP"])
     hp_on = "HP" in cfg and bool(cfg["HP"])

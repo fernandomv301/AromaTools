@@ -424,7 +424,14 @@ The profile goes through the center of each ring of the path and through the mid
 amg get
 ```
 
-For each path and height it writes a `.csv` file (distance along the path and NICS, in ppm) and a plot (`.png`), and a 3D plot of the NICS over the structure of the molecule (`<NAME_MOLECULE>_prediXY_3D.png`). With the `--interactive` option it also writes interactive plots in `.html` format, including the 3D one, that you can open in a browser and rotate:
+For each path and height it writes a `.csv` file with the distance along the path and two quantities, in ppm:
+
+| Column | Content |
+|--------|---------|
+| `NICS_ppm` | Isotropic NICS |
+| `NICSzz_ppm` | zz component of the NICS, perpendicular to the molecular plane |
+
+Each quantity has its own plot (`.png`) and its own 3D plot of the values over the structure of the molecule; the files of NICSzz end in `_zz` (for example, `<NAME_MOLECULE>_prediXY_3D.png` and `<NAME_MOLECULE>_prediXY_3D_zz.png`). With the `--interactive` option it also writes interactive plots in `.html` format, including the 3D ones, that you can open in a browser and rotate:
 
 ```text
 amg get --interactive
@@ -435,17 +442,25 @@ The `.html` files are:
 | File | Content |
 |------|---------|
 | `<NAME_MOLECULE>_prediXY_h1p00.html` | NICS along the path for one height (one file for each height; `h1p00` means 1.00 Å) |
-| `<NAME_MOLECULE>_prediXY_3D.html` | 3D plot of the NICS over the structure of the molecule |
-| `<NAME_MOLECULE>_prediXY_overlay_h1p00.html` | Only with several paths: the NICS of all the paths superimposed, for one height |
+| `<NAME_MOLECULE>_prediXY_h1p00_zz.html` | NICSzz along the same path |
+| `<NAME_MOLECULE>_prediXY_3D.html`, `..._3D_zz.html` | 3D plots of NICS and NICSzz over the structure of the molecule |
+| `<NAME_MOLECULE>_prediXY_overlay_h1p00.html`, `..._h1p00_zz.html` | Only with several paths: all the paths superimposed, for one height |
 
 If there are several paths, the files of each one carry `_p00`, `_p01`, ... in the name (for example, `<NAME_MOLECULE>_prediXY_p00_h1p00.html` and `<NAME_MOLECULE>_p00_prediXY_3D.html`). Without `--interactive` the same plots are saved only as `.png` images.
+
+!!! warning
+    The molecule is oriented along its principal axes, so z is perpendicular to the plane only for **planar** molecules. For nonplanar ones the program prints a warning: NICSzz is then the z component of the oriented molecule, not the component perpendicular to each ring.
+
+### NICSzz with the pseudo-π model
+
+For hydrocarbons, setting `PSEUDO_PI YES` in the general section of `INPUT.txt` applies the [pseudo-π model](#pseudo-model) to the inputs of the path. The NICSzz obtained from them is an estimate of the π contribution, NICS<sub>π,zz</sub>, the quantity used in NICS-XY-scans (usually at 1.7 Å above the plane, `HEIGHT 1.7`). The workflow does not change (`amg run`, quantum chemistry calculations, `amg get`), and the plots are labeled `[pseudo-π]`. Use a separate folder for the pseudo-π run: the files have the same names as those of the complete molecule, and the model is applied to all the `.inp` files of the folder.
 
 !!! note
     The vertical profiles, the NICS-XY-scan and Predi-XY are defined in the same `INPUT.txt` and can be calculated at the same time, but `BEGIN_GRID` cannot be combined with any of them.
 
 ## Pseudo-π model
 
-The pseudo-π model is an inexpensive way of isolating the **π-electron contribution** to the magnetic response of conjugated hydrocarbons. It was proposed by Fowler and Steiner (see [Methods and references](methods.md)): the carbon framework is formally replaced by hydrogen atoms, each with a single 1s function, so that the response of the model reproduces the π response of the original molecule.
+The pseudo-π model is an inexpensive way of isolating the **π-electron contribution** to the magnetic response of conjugated hydrocarbons. It was proposed by Fowler and Steiner (see [Methods and references](methods.md)): the carbon framework is formally replaced by hydrogen atoms (each with a single 1s function in the original formulation), so that the response of the model reproduces the π response of the original molecule. AroMagnetic does not change the basis set of `KEYWORD_LINE`, so choose it for the pseudo-π system accordingly.
 
 ### How it works in AroMagnetic
 

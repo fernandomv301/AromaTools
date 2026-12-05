@@ -7,6 +7,40 @@ from ase import io
 from ase.atom import Atom
 from pymatgen.symmetry.analyzer import PointGroupAnalyzer
 
+# ---------------- real atoms of a calculation ----------------
+
+def model_real_atoms(symbols, pseudo_pi=False):
+    """
+    Number of real atoms in the generated inputs. The pseudo-pi model, applied only
+    to C/H molecules, keeps one atom per carbon and removes the hydrogens.
+    """
+    upper = [s.upper() for s in symbols]
+    if pseudo_pi and all(s in ("C", "H") for s in upper):
+        return upper.count("C")
+    return len(upper)
+
+
+def orca_real_atoms(out_file, default):
+    """
+    Number of real (non-ghost) atoms of an ORCA calculation, counted in its input
+    file (same name, .inp). Returns *default* if the input is not available.
+    """
+    inp = os.path.splitext(out_file)[0] + ".inp"
+    if not os.path.isfile(inp):
+        return default
+    count, inside = 0, False
+    with open(inp, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            text = line.strip()
+            if text.startswith("*"):
+                if inside:
+                    return count or default
+                inside = "xyz" in text.lower()
+            elif inside and text and not text.split()[0].endswith(":"):
+                count += 1
+    return default
+
+
 # ---------------- orientation / bbox ----------------
 
 def orient(fname, margin=0.0, fmt=None):
