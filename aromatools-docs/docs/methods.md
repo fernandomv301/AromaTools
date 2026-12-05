@@ -25,7 +25,7 @@ Numbers in brackets refer to the [reference list](#reference-list) at the end of
 | NICS-scan | NICS profiles along the axis perpendicular to the ring | [9] |
 | INICS | Integral of the NICS profile along the normal to the ring, independent of the height of the probe | [10,11] |
 | NICS-XY-scan | NICS probes placed along the X (and Y) axis, to identify local and global ring currents in multi-ring systems | [12] |
-| Predi-XY | Automated generation of NICS-XY-scans for polycyclic aromatic systems using an additivity scheme | [13] |
+| Predi-XY | Automated generation of NICS-XY-scans for polycyclic aromatic systems using an additivity scheme. AroMagnetic uses its ring-path construction and calculates the NICS quantum chemically | [13] |
 | Induced magnetic field (B<sup>ind</sup>) | Graphical representation of the induced magnetic field under an external field | [14] |
 | σ and π contributions to B<sup>ind</sup> | Separation of the σ and π contributions to the induced magnetic field | [15] |
 | Ring current strength | Integration of the shielding tensor along a profile of dummy atoms, using the Ampère–Maxwell law | [16] |
@@ -86,7 +86,7 @@ To become familiar with the electronic aromaticity indices without reading the o
 10. Stanger, A. Reexamination of NICSπ,zz: Height Dependence, Off-Center Values, and Integration. *J. Phys. Chem. A* **2019**, *123*, 3922–3927.
 11. Dudek, W. M.; Ostrowski, S.; Dobrowolski, J. Cz. On Aromaticity of the Aromatic α-Amino Acids and Tuning of the NICS Indices to Find the Aromaticity Order. *J. Phys. Chem. A* **2022**, *126*, 3433–3444.
 12. Gershoni-Poranne, R.; Stanger, A. The NICS-XY-Scan: Identification of Local and Global Ring Currents in Multi-Ring Systems. *Chem. Eur. J.* **2014**, *20*, 5673–5688. DOI: 10.1002/chem.201304307.
-13. Wahab, A.; Fleckenstein, F.; Feusi, S.; Gershoni-Poranne, R. Predi-XY: a python program for automated generation of NICS-XY-scans based on an additivity scheme. *Electron. Struct.* **2020**, *2* (4). DOI: 10.1088/2516-1075/abd081.
+13. Wahab, A.; Fleckenstein, F.; Feusi, S.; Gershoni-Poranne, R. Predi-XY: a python program for automated generation of NICS-XY-scans based on an additivity scheme. *Electron. Struct.* **2020**, *2* (4), 047002. DOI: 10.1088/2516-1075/abd081.
 14. Merino, G.; Heine, T.; Seifert, G. The Induced Magnetic Field in Cyclic Molecules. *Chem. Eur. J.* **2004**, *10*, 4367–4371.
 15. Heine, T.; Islas, R.; Merino, G. σ and π Contributions to the Induced Magnetic Field: Indicators for the Mobility of Electrons in Molecules. *J. Comput. Chem.* **2007**, *28*, 302–309.
 16. Berger, R. J. F.; Dimitrova, M.; Nasibullin, R. T.; Valiev, R. R.; Sundholm, D. Integration of global ring currents using the Ampère–Maxwell law. *Phys. Chem. Chem. Phys.* **2022**, *24*, 624–628.

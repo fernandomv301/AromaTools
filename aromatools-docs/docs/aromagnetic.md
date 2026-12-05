@@ -16,7 +16,7 @@ AroMagnetic implements the following magnetic descriptors:
 - NICS-SP
 - NICS-scan
 - NICS-XY-scan
-- Predi-XY (NICS-XY-scans through the rings)
+- NICS-XY-scans along ring paths (`PREDI_XY`), built as in Predi-XY
 - NICS-2D
 - NICS-3D
 - INICS (integral NICS)
@@ -333,9 +333,12 @@ The range of the line is the larger of the one needed to cover the molecule plus
 
 `amg run` creates one input for each axis and height (`<NAME_MOLECULE>_hpX_h1p00`, `<NAME_MOLECULE>_hpY_h1p00`, ...) and the file `<NAME_MOLECULE>_hprofiles.xyz`. After running them, `amg get` writes for each one a `.csv` file (position along the axis and NICS, in ppm) and a plot (`.png`).
 
-## Predi-XY: NICS-XY-scans through the rings
+## Predi-XY: NICS-XY-scans along ring paths
 
-Predi-XY (see [Methods and references](methods.md)) builds horizontal profiles that **go through the center of the rings** of polycyclic systems, following a path of adjacent rings, instead of the fixed Cartesian axes of the NICS-XY-scan. The path can be chosen automatically or by hand. It is activated in the same `BEGIN_HP` block, with `PREDI_XY YES`, and it can be used alone or together with the NICS-XY-scan.
+!!! note "What AroMagnetic takes from Predi-XY"
+    The original Predi-XY program **estimates** the NICS-XY-scan with an additivity scheme, without quantum chemical calculations. AroMagnetic uses its way of building the path through the rings, but the NICS of every point is **calculated** with Gaussian or ORCA; no additivity scheme is applied.
+
+The `PREDI_XY` option (see [Methods and references](methods.md)) builds horizontal profiles that **go through the center of the rings** of polycyclic systems, following a path of adjacent rings, instead of the fixed Cartesian axes of the NICS-XY-scan. The path can be chosen automatically or by hand. It is activated in the same `BEGIN_HP` block, with `PREDI_XY YES`, and it can be used alone or together with the NICS-XY-scan.
 
 ### Input format
 
@@ -384,7 +387,7 @@ END_HP
 
 ### Automatic path
 
-With `PREDI_XY_PATH AUTO` the program finds the path from one terminal ring to the other. This works only for **linear catacondensed** systems (such as naphthalene or anthracene), which have exactly two terminal rings. For branched or pericondensed systems (such as pyrene or coronene) the program stops with an error and asks for a manual path.
+With `PREDI_XY_PATH AUTO` the program finds the path from one terminal ring to the other. This works only for **unbranched catacondensed** systems (such as naphthalene, anthracene or phenanthrene), which have exactly two terminal rings. For branched or pericondensed systems (such as pyrene or coronene) the program stops with an error and asks for a manual path.
 
 ### Manual path
 
