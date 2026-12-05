@@ -14,8 +14,10 @@ def main():
         "grid_info.txt",
         "*_vprofiles.xyz",
         "*_hprofiles.xyz",
-        "*_prediXY*.xyz",
-        "*_prediXY_path.txt",
+        "*_ringpath*.xyz",
+        "*_ringpath*_path.txt",
+        "*_prediXY*.xyz",            # names used up to version 0.2.54
+        "*_prediXY*_path.txt",
         "*_rings.png",
         "*.csv",
         "*.png",

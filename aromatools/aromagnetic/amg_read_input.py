@@ -22,6 +22,12 @@ _KEEP_STRING_KEYS = {
     "SCALE",
 }
 
+# Names used up to version 0.2.54, still accepted
+_KEY_ALIASES = {
+    "PREDI_XY": "NICS_SCAN_RINGS",
+    "PREDI_XY_PATH": "RING_PATH",
+}
+
 _MODULE_KEYS = {
     "GRID_MODULE",
     "VERTICAL_PROFILE",
@@ -172,7 +178,7 @@ def read_input(filepath: Optional[Union[str, Path]] = None):
         parts = line.split()
         key = parts[0].strip()
         val_tokens = parts[1:]
-        key_upper = key.upper()
+        key_upper = _KEY_ALIASES.get(key.upper(), key.upper())
         keep_as_string = key_upper in _KEEP_STRING_KEYS
         value = _parse_value(val_tokens, keep_as_string=keep_as_string)
 
@@ -209,7 +215,7 @@ def read_input(filepath: Optional[Union[str, Path]] = None):
                             f"at line {lineno}: {' '.join(val_tokens)}"
                         )
                 blk_dict[key_upper] = mos
-            elif key_upper == "PREDI_XY_PATH":
+            elif key_upper == "RING_PATH":
                 blk_dict.setdefault(key_upper, []).append(value)
             else:
                 blk_dict[key_upper] = value

@@ -508,7 +508,7 @@ def analyze_vertical_profile(cfg, name, program, xyz_file, n_real):
 
 def analyze_horizontal_profile(cfg, name, program, xyz_file, n_real, interactive=False):
     hp_block   = cfg.get("HP", {})
-    predixy_on = _truthy(hp_block.get("PREDI_XY", "NO"))
+    predixy_on = _truthy(hp_block.get("NICS_SCAN_RINGS", "NO"))
     nics_xy_on = _truthy(hp_block.get("NICS_SCAN_XY", "NO"))
 
     if predixy_on:

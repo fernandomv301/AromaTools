@@ -25,7 +25,7 @@ PSEUDO_PI                 NO                        # YES or NO
 # Keep ONLY the blocks you need (delete the others):
 #   BEGIN_GRID                 -> grid (cannot be combined with VP or HP)
 #   BEGIN_VP                   -> vertical profiles (INICS and ring current strength)
-#   BEGIN_HP                   -> NICS_SCAN_XY and/or PREDI_XY (can be combined with VP)
+#   BEGIN_HP                   -> NICS_SCAN_XY and/or NICS_SCAN_RINGS (can be combined with VP)
 
 # --------------------------------
 #      GRID (Grid generation)
@@ -68,8 +68,8 @@ DELTA_X          0.25
 MAKE_AXIS_Y      YES                                # YES or NO Just for NICS_SCAN_XY
 
 NICS_SCAN_XY     YES                                # YES or NO
-PREDI_XY         YES                                # YES or NO
-PREDI_XY_PATH    AUTO                               # AUTO, or ring numbers in order (see: amg rings)
+NICS_SCAN_RINGS  YES                                # YES or NO
+RING_PATH        AUTO                               # AUTO, or ring numbers in order (see: amg rings)
 
 END_HP
 

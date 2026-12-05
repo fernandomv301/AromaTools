@@ -16,7 +16,7 @@ AroMagnetic implements the following magnetic descriptors:
 - NICS-SP
 - NICS-scan
 - NICS-XY-scan
-- NICS-XY-scans along ring paths (`PREDI_XY`), built as in Predi-XY
+- NICS-XY-scans along ring paths (`NICS_SCAN_RINGS`), built as in Predi-XY
 - NICS-2D
 - NICS-3D
 - INICS (integral NICS)
@@ -333,12 +333,15 @@ The range of the line is the larger of the one needed to cover the molecule plus
 
 `amg run` creates one input for each axis and height (`<NAME_MOLECULE>_hpX_h1p00`, `<NAME_MOLECULE>_hpY_h1p00`, ...) and the file `<NAME_MOLECULE>_hprofiles.xyz`. After running them, `amg get` writes for each one a `.csv` file (position along the axis and NICS, in ppm) and a plot (`.png`).
 
-## Predi-XY: NICS-XY-scans along ring paths
+## NICS-XY-scans along ring paths
 
 !!! note "What AroMagnetic takes from Predi-XY"
     The original Predi-XY program **estimates** the NICS-XY-scan with an additivity scheme, without quantum chemical calculations. AroMagnetic uses its way of building the path through the rings, but the NICS of every point is **calculated** with Gaussian or ORCA; no additivity scheme is applied.
 
-The `PREDI_XY` option (see [Methods and references](methods.md)) builds horizontal profiles that **go through the center of the rings** of polycyclic systems, following a path of adjacent rings, instead of the fixed Cartesian axes of the NICS-XY-scan. The path can be chosen automatically or by hand. It is activated in the same `BEGIN_HP` block, with `PREDI_XY YES`, and it can be used alone or together with the NICS-XY-scan.
+The `NICS_SCAN_RINGS` option (see [Methods and references](methods.md)) builds horizontal profiles that **go through the center of the rings** of polycyclic systems, following a path of adjacent rings, instead of the fixed Cartesian axes of the NICS-XY-scan. The path can be chosen automatically or by hand. It is activated in the same `BEGIN_HP` block, with `NICS_SCAN_RINGS YES`, and it can be used alone or together with the NICS-XY-scan.
+
+!!! info "Previous names"
+    Up to version 0.2.54 these keywords were called `PREDI_XY` and `PREDI_XY_PATH`, and the files had `prediXY` in their names. Input files with the old keywords still work, and `amg get` also reads calculations with the old file names (the results keep the name of the calculations).
 
 ### Input format
 
@@ -365,13 +368,13 @@ MOLECULAR_COORDINATES     mol.xyz
 PSEUDO_PI                 NO              # YES or NO
 
 # --------------------------------
-# Predi-XY
+# NICS scan along rings
 # --------------------------------
 
 BEGIN_HP
 
-PREDI_XY          YES
-PREDI_XY_PATH     AUTO          # AUTO, or numbers of the rings, in order
+NICS_SCAN_RINGS   YES
+RING_PATH         AUTO          # AUTO, or numbers of the rings, in order
 HEIGHT            0.0 1.0 1.7   # Heights above the molecular plane (Å)
 BATCH_SIZE        80            # Maximum number of ghost atoms per input file
 
@@ -380,14 +383,14 @@ END_HP
 
 | Keyword | Description | Default |
 |---------|-------------|---------|
-| `PREDI_XY` | `YES` to build the Predi-XY profiles | `NO` |
-| `PREDI_XY_PATH` | `AUTO`, or the numbers of the rings of the path, in order (see below). The line can be repeated to define several paths | `AUTO` |
+| `NICS_SCAN_RINGS` | `YES` to build the profiles along ring paths | `NO` |
+| `RING_PATH` | `AUTO`, or the numbers of the rings of the path, in order (see below). The line can be repeated to define several paths | `AUTO` |
 | `HEIGHT` | One or more heights (Å) above the molecular plane | `1.0` |
 | `BATCH_SIZE` | Maximum number of ghost atoms in each input file. The points of a path are divided in several inputs if they exceed it | `80` |
 
 ### Automatic path
 
-With `PREDI_XY_PATH AUTO` the program finds the path from one terminal ring to the other. This works only for **unbranched catacondensed** systems (such as naphthalene, anthracene or phenanthrene), which have exactly two terminal rings. For branched or pericondensed systems (such as pyrene or coronene) the program stops with an error and asks for a manual path.
+With `RING_PATH AUTO` the program finds the path from one terminal ring to the other. This works only for **unbranched catacondensed** systems (such as naphthalene, anthracene or phenanthrene), which have exactly two terminal rings. For branched or pericondensed systems (such as pyrene or coronene) the program stops with an error and asks for a manual path.
 
 ### Manual path
 
@@ -402,7 +405,7 @@ With `PREDI_XY_PATH AUTO` the program finds the path from one terminal ring to t
 2. Look at the image and write the sequence of rings that you want in the input, in the order of the path:
 
     ```text
-    PREDI_XY_PATH     0 1 3
+    RING_PATH     0 1 3
     ```
 
     Consecutive rings must be neighbors (they must share atoms), and no ring can be repeated. If not, the program stops and says which rings are not adjacent.
@@ -410,15 +413,15 @@ With `PREDI_XY_PATH AUTO` the program finds the path from one terminal ring to t
 3. To compare several paths, repeat the line. Each path is calculated and plotted separately, and `amg get` also draws a plot with all of them superimposed:
 
     ```text
-    PREDI_XY_PATH     0 1 3
-    PREDI_XY_PATH     0 2 3
+    RING_PATH     0 1 3
+    RING_PATH     0 2 3
     ```
 
 The profile goes through the center of each ring of the path and through the midpoint of the bond that consecutive rings share, and it extends to the outer edge of the first and last rings. The points are separated by 0.1 Å.
 
 ### Results
 
-`amg run` creates the input files (`<NAME_MOLECULE>_prediXY_h1p00_b0000`, ...; with `_p00`, `_p01`, ... after `prediXY` if there are several paths), the file `<NAME_MOLECULE>_prediXY.xyz` with the ghost atoms, and a file with the data of the path that `amg get` needs later. After running Gaussian or ORCA with all the inputs, use:
+`amg run` creates the input files (`<NAME_MOLECULE>_ringpath_h1p00_b0000`, ...; with `_p00`, `_p01`, ... after `ringpath` if there are several paths), the file `<NAME_MOLECULE>_ringpath.xyz` with the ghost atoms, and a file with the data of the path that `amg get` needs later. After running Gaussian or ORCA with all the inputs, use:
 
 ```text
 amg get
@@ -431,7 +434,7 @@ For each path and height it writes a `.csv` file with the distance along the pat
 | `NICS_ppm` | Isotropic NICS |
 | `NICSzz_ppm` | zz component of the NICS, perpendicular to the molecular plane |
 
-Each quantity has its own plot (`.png`) and its own 3D plot of the values over the structure of the molecule; the files of NICSzz end in `_zz` (for example, `<NAME_MOLECULE>_prediXY_3D.png` and `<NAME_MOLECULE>_prediXY_3D_zz.png`). With the `--interactive` option it also writes interactive plots in `.html` format, including the 3D ones, that you can open in a browser and rotate:
+Each quantity has its own plot (`.png`) and its own 3D plot of the values over the structure of the molecule; the files of NICSzz end in `_zz` (for example, `<NAME_MOLECULE>_ringpath_3D.png` and `<NAME_MOLECULE>_ringpath_3D_zz.png`). With the `--interactive` option it also writes interactive plots in `.html` format, including the 3D ones, that you can open in a browser and rotate:
 
 ```text
 amg get --interactive
@@ -441,12 +444,12 @@ The `.html` files are:
 
 | File | Content |
 |------|---------|
-| `<NAME_MOLECULE>_prediXY_h1p00.html` | NICS along the path for one height (one file for each height; `h1p00` means 1.00 Å) |
-| `<NAME_MOLECULE>_prediXY_h1p00_zz.html` | NICSzz along the same path |
-| `<NAME_MOLECULE>_prediXY_3D.html`, `..._3D_zz.html` | 3D plots of NICS and NICSzz over the structure of the molecule |
-| `<NAME_MOLECULE>_prediXY_overlay_h1p00.html`, `..._h1p00_zz.html` | Only with several paths: all the paths superimposed, for one height |
+| `<NAME_MOLECULE>_ringpath_h1p00.html` | NICS along the path for one height (one file for each height; `h1p00` means 1.00 Å) |
+| `<NAME_MOLECULE>_ringpath_h1p00_zz.html` | NICSzz along the same path |
+| `<NAME_MOLECULE>_ringpath_3D.html`, `..._3D_zz.html` | 3D plots of NICS and NICSzz over the structure of the molecule |
+| `<NAME_MOLECULE>_ringpath_overlay_h1p00.html`, `..._h1p00_zz.html` | Only with several paths: all the paths superimposed, for one height |
 
-If there are several paths, the files of each one carry `_p00`, `_p01`, ... in the name (for example, `<NAME_MOLECULE>_prediXY_p00_h1p00.html` and `<NAME_MOLECULE>_p00_prediXY_3D.html`). Without `--interactive` the same plots are saved only as `.png` images.
+If there are several paths, the files of each one carry `_p00`, `_p01`, ... in the name (for example, `<NAME_MOLECULE>_ringpath_p00_h1p00.html` and `<NAME_MOLECULE>_p00_ringpath_3D.html`). Without `--interactive` the same plots are saved only as `.png` images.
 
 !!! warning
     The molecule is oriented along its principal axes, so z is perpendicular to the plane only for **planar** molecules. For nonplanar ones the program prints a warning: NICSzz is then the z component of the oriented molecule, not the component perpendicular to each ring.
@@ -456,7 +459,7 @@ If there are several paths, the files of each one carry `_p00`, `_p01`, ... in t
 For hydrocarbons, setting `PSEUDO_PI YES` in the general section of `INPUT.txt` applies the [pseudo-π model](#pseudo-model) to the inputs of the path. The NICSzz obtained from them is an estimate of the π contribution, NICS<sub>π,zz</sub>, the quantity used in NICS-XY-scans (usually at 1.7 Å above the plane, `HEIGHT 1.7`). The workflow does not change (`amg run`, quantum chemistry calculations, `amg get`), and the plots are labeled `[pseudo-π]`. Use a separate folder for the pseudo-π run: the files have the same names as those of the complete molecule, and the model is applied to all the `.inp` files of the folder.
 
 !!! note
-    The vertical profiles, the NICS-XY-scan and Predi-XY are defined in the same `INPUT.txt` and can be calculated at the same time, but `BEGIN_GRID` cannot be combined with any of them.
+    The vertical profiles, the NICS-XY-scan and the scan along ring paths are defined in the same `INPUT.txt` and can be calculated at the same time, but `BEGIN_GRID` cannot be combined with any of them.
 
 ## Pseudo-π model
 
@@ -604,9 +607,9 @@ Use the same file at every step of the workflow (`amg run`, then `amg get`, etc.
 | Command | Description |
 |---------|-------------|
 | `amg run [INPUT]` | Generates the quantum chemistry input files from `INPUT.txt` (or from the file `INPUT`, if one is given) |
-| `amg get [INPUT]` | Reads the outputs and generates the `.csv` files, plots and integrals; the `--interactive` option also writes interactive `.html` plots for Predi-XY |
+| `amg get [INPUT]` | Reads the outputs and generates the `.csv` files, plots and integrals; the `--interactive` option also writes interactive `.html` plots for the scans along ring paths |
 | `amg mo [INPUT]` | Performs the molecular orbital decomposition analysis (Gaussian and grid module only) |
-| `amg rings [INPUT]` | Saves an image with the ring numbering (`<NAME_MOLECULE>_rings.png`) to choose `PREDI_XY_PATH` |
+| `amg rings [INPUT]` | Saves an image with the ring numbering (`<NAME_MOLECULE>_rings.png`) to choose `RING_PATH` |
 | `amg reset` | Removes the files generated by a previous run |
 | `amg check` | Verifies that the Gaussian or ORCA calculations finished correctly |
 | `amg add <f1> <f2>` | Adds two scalar fields saved in `.cube` or `.vtk` files (both files must be of the same type) |

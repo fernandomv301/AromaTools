@@ -26,15 +26,45 @@ from .check_out import check_file as _check_file
 _STEP    = 0.1   # Å — fixed, matches Gershoni-Poranne 2020
 _COV_TOL = 1.3   # covalency factor (same as Predi-XY default)
 
+_FTAG     = "ringpath"   # tag in the names of the files
+_OLD_FTAG = "prediXY"    # tag used up to version 0.2.54; amg get still reads it
+
 # ============================================================
 #  Small helpers
 # ============================================================
 
-def _prefix(name, height, path_idx=None):
+def _prefix(name, height, path_idx=None, ftag=_FTAG):
     tag = f"h{height:.2f}".replace(".", "p")
     if path_idx is not None:
-        return f"{name}_prediXY_p{path_idx:02d}_{tag}"
-    return f"{name}_prediXY_{tag}"
+        return f"{name}_{ftag}_p{path_idx:02d}_{tag}"
+    return f"{name}_{ftag}_{tag}"
+
+
+def _meta_name(name, path_idx=None, ftag=_FTAG):
+    suffix = f"_p{path_idx:02d}" if path_idx is not None else ""
+    return f"{name}_{ftag}{suffix}_path.txt"
+
+
+def _find_meta(name):
+    """
+    Return (file tag, path indices) of the metadata files of this molecule.
+    A single path has index None; several paths are numbered 0, 1, ...
+    """
+    found = []
+    for ftag in (_FTAG, _OLD_FTAG):
+        indices = []
+        if os.path.isfile(_meta_name(name, None, ftag)):
+            indices.append(None)
+        p = 0
+        while os.path.isfile(_meta_name(name, p, ftag)):
+            indices.append(p)
+            p += 1
+        if indices:
+            found.append((ftag, indices))
+    if len(found) > 1:
+        print(f"[WARN] Files named '_{_OLD_FTAG}' are also present and are ignored; "
+              f"only the '_{_FTAG}' ones are analyzed.")
+    return found[0] if found else (_FTAG, [])
 
 
 def _is_ch_only(symbols):
@@ -54,7 +84,7 @@ def _warn_if_not_planar(coords, tol=0.1):
 
 def _parse_path_input(raw):
     """
-    Parse a single PREDI_XY_PATH value.
+    Parse a single RING_PATH value.
     Returns "AUTO" or list[int].
     """
     if raw is None or isinstance(raw, bool):
@@ -76,9 +106,9 @@ def _parse_path_input(raw):
 
 def _parse_all_paths(raw):
     """
-    Parse PREDI_XY_PATH from the config, handling single or multiple entries.
+    Parse RING_PATH from the config, handling single or multiple entries.
 
-    The parser accumulates repeated PREDI_XY_PATH lines into a list, so raw is:
+    The parser accumulates repeated RING_PATH lines into a list, so raw is:
       - "AUTO"              → single AUTO path
       - [[0,1,2]]           → single manual path (new parser, one line)
       - [[0,1,2],[3,2,1]]   → two manual paths
@@ -173,11 +203,11 @@ def find_knot_path_auto(cycles, centers):
 
     if len(terminals) != 2:
         raise SystemExit(
-            f"\nERROR: PREDI_XY_PATH AUTO only works for unbranched catacondensed systems.\n"
+            f"\nERROR: RING_PATH AUTO only works for unbranched catacondensed systems.\n"
             f"Found {len(terminals)} terminal ring(s) — expected exactly 2.\n\n"
             f"For branched or pericondensed systems (e.g. pyrene, coronene),\n"
             f"run  'amg rings'  first to see the ring numbering, then set:\n"
-            f"  PREDI_XY_PATH   0 1 3 2   (your desired order)\n"
+            f"  RING_PATH   0 1 3 2   (your desired order)\n"
             f"in the BEGIN_HP ... END_HP block of INPUT.txt."
         )
 
@@ -199,19 +229,19 @@ def _validate_manual_path(path_indices, n_rings, cycles):
     - Every consecutive pair must be physically adjacent (share atoms)
     """
     if not path_indices:
-        raise SystemExit("ERROR: PREDI_XY_PATH is empty.")
+        raise SystemExit("ERROR: RING_PATH is empty.")
 
     seen = set()
     for idx in path_indices:
         if idx < 0 or idx >= n_rings:
             raise SystemExit(
-                f"ERROR: PREDI_XY_PATH contains index {idx} but there are "
+                f"ERROR: RING_PATH contains index {idx} but there are "
                 f"only {n_rings} rings (0-{n_rings - 1}).\n"
                 f"Run 'amg rings' to see the correct numbering."
             )
         if idx in seen:
             raise SystemExit(
-                f"ERROR: PREDI_XY_PATH contains duplicate index {idx}."
+                f"ERROR: RING_PATH contains duplicate index {idx}."
             )
         seen.add(idx)
 
@@ -220,7 +250,7 @@ def _validate_manual_path(path_indices, n_rings, cycles):
         a, b = path_indices[k], path_indices[k + 1]
         if not knot_G.has_edge(a, b):
             raise SystemExit(
-                f"ERROR: rings {a} and {b} in PREDI_XY_PATH are not adjacent "
+                f"ERROR: rings {a} and {b} in RING_PATH are not adjacent "
                 f"(they share no atoms).\n"
                 f"Run 'amg rings' to see which rings are neighbours."
             )
@@ -334,7 +364,7 @@ def write_predixy_xyz(path, ase_atoms, all_pts):
     n_total   = len(real_syms) + len(all_pts)
     with open(path, "w", encoding="utf-8") as f:
         f.write(f"{n_total}\n")
-        f.write("Real atoms + Predi-XY ghost atoms (X)\n")
+        f.write("Real atoms + ghost atoms (X) of the ring path\n")
         for sym, (x, y, z) in zip(real_syms, real_xyz):
             f.write(f"{sym:<2s} {x:14.8f} {y:14.8f} {z:14.8f}\n")
         for (x, y, z) in all_pts:
@@ -373,7 +403,7 @@ def plot_rings_info(name, ase_atoms, coords, bond_edges, centers):
             color="crimson", zorder=4,
         )
 
-    ax.set_title(f"{name} — ring indices for PREDI_XY_PATH", fontsize=10, pad=8)
+    ax.set_title(f"{name} — ring indices for RING_PATH", fontsize=10, pad=8)
     plt.tight_layout()
     plt.savefig(png_out, dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -419,7 +449,7 @@ def rings_info():
               f"  atoms: {sorted(cycles[idx])}")
     print()
     print("To set a manual path, add in BEGIN_HP ... END_HP:")
-    print(f"  PREDI_XY_PATH   {' '.join(str(i) for i in range(len(cycles)))}"
+    print(f"  RING_PATH   {' '.join(str(i) for i in range(len(cycles)))}"
           f"   # change this order as needed")
 
 
@@ -429,10 +459,9 @@ def rings_info():
 
 def _save_meta(name, path_indices, key_pts, heights, batch_size, n_pts_total, batch_records,
                path_idx=None, pseudo_pi=False):
-    suffix    = f"_p{path_idx:02d}" if path_idx is not None else ""
-    meta_file = f"{name}_prediXY{suffix}_path.txt"
+    meta_file = _meta_name(name, path_idx)
     with open(meta_file, "w", encoding="utf-8") as f:
-        f.write("# Predi-XY path metadata — DO NOT EDIT\n")
+        f.write("# Ring-path metadata — DO NOT EDIT\n")
         f.write(f"step {_STEP}\n")
         f.write("path_indices " + " ".join(str(i) for i in path_indices) + "\n")
         f.write("heights "      + " ".join(f"{h:.6f}" for h in heights)  + "\n")
@@ -448,13 +477,12 @@ def _save_meta(name, path_indices, key_pts, heights, batch_size, n_pts_total, ba
     return meta_file
 
 
-def _load_meta(name, path_idx=None):
-    suffix    = f"_p{path_idx:02d}" if path_idx is not None else ""
-    meta_file = f"{name}_prediXY{suffix}_path.txt"
+def _load_meta(name, path_idx=None, ftag=_FTAG):
+    meta_file = _meta_name(name, path_idx, ftag)
     if not os.path.isfile(meta_file):
         raise SystemExit(
             f"ERROR: {meta_file} not found. "
-            "Run 'amg run' first to generate Predi-XY inputs."
+            "Run 'amg run' first to generate the ring-path inputs."
         )
     key_pts       = []
     path_indices  = []
@@ -501,11 +529,11 @@ def _load_meta(name, path_idx=None):
 def run_predixy_prepare(cfg, ats, coords, name,
                         gen_flag=False, pseudo_pi_flag=False):
     """
-    Called from get_profile.py when PREDI_XY = YES inside BEGIN_HP.
+    Called from get_profile.py when NICS_SCAN_RINGS = YES inside BEGIN_HP.
     """
     hp_block   = cfg.get("HP", {})
     heights    = _parse_heights(hp_block.get("HEIGHT", 1.0))
-    path_raw   = hp_block.get("PREDI_XY_PATH", "AUTO")
+    path_raw   = hp_block.get("RING_PATH", "AUTO")
     all_paths  = _parse_all_paths(path_raw)
     batch_size = int(hp_block.get("BATCH_SIZE", 80))
     multi_path = len(all_paths) > 1
@@ -515,11 +543,11 @@ def run_predixy_prepare(cfg, ats, coords, name,
 
     if len(cycles) < 2:
         raise SystemExit(
-            "ERROR: PREDI_XY requires at least 2 rings. "
+            "ERROR: NICS_SCAN_RINGS requires at least 2 rings. "
             "Check MOLECULAR_COORDINATES."
         )
 
-    print(f"\n=== PREDI-XY (prepare) ===")
+    print(f"\n=== NICS SCAN ALONG RINGS (prepare) ===")
     print(f"Rings detected : {len(cycles)}")
     print(f"Paths          : {len(all_paths)}")
     print(f"Heights (Å)    : {heights}")
@@ -579,7 +607,7 @@ def run_predixy_prepare(cfg, ats, coords, name,
                 )
 
         xyz_label = f"_p{p_idx:02d}" if multi_path else ""
-        xyz_out   = f"{name}_prediXY{xyz_label}.xyz"
+        xyz_out   = f"{name}_{_FTAG}{xyz_label}.xyz"
         write_predixy_xyz(xyz_out, ats, all_pts_for_xyz)
         print(f"  [ok] reference XYZ → {xyz_out}")
 
@@ -602,7 +630,7 @@ _OVERLAY_COLORS = [
 
 
 def _plot_predixy_overlay(name, all_collected, interactive=False,
-                          ylabel="NICS", suffix="", tag=""):
+                          ylabel="NICS", suffix="", tag="", ftag=_FTAG):
     """
     all_collected : list of (path_idx, collected)
     collected     : list of (h, dist, nics)
@@ -612,7 +640,7 @@ def _plot_predixy_overlay(name, all_collected, interactive=False,
 
     for h in all_heights:
         h_tag  = f"h{h:.2f}".replace(".", "p")
-        prefix = f"{name}_prediXY_overlay_{h_tag}{suffix}"
+        prefix = f"{name}_{ftag}_overlay_{h_tag}{suffix}"
 
         fig, ax = plt.subplots(figsize=(9, 4))
         ax.axhline(0, color="black", linewidth=0.6, linestyle="--")
@@ -626,7 +654,7 @@ def _plot_predixy_overlay(name, all_collected, interactive=False,
 
         ax.set_xlabel("Path distance (Å)")
         ax.set_ylabel(f"{ylabel} (ppm)")
-        ax.set_title(f"{name} — PREDI-XY overlay  (h = {h:.2f} Å){tag}")
+        ax.set_title(f"{name} — NICS scan along rings, overlay  (h = {h:.2f} Å){tag}")
         ax.legend(loc="best", fontsize=8)
         fig.tight_layout()
         png_name = f"{prefix}.png"
@@ -654,7 +682,7 @@ def _plot_predixy_overlay(name, all_collected, interactive=False,
             fig_px.update_layout(
                 xaxis_title="Path distance (Å)",
                 yaxis_title=f"{ylabel} (ppm)",
-                title=f"{name} — PREDI-XY overlay  (h = {h:.2f} Å){tag}",
+                title=f"{name} — NICS scan along rings, overlay  (h = {h:.2f} Å){tag}",
             )
             html_name = f"{prefix}.html"
             fig_px.write_html(html_name)
@@ -672,7 +700,7 @@ _3D_COLORS = [
 
 
 def _plot_predixy_3d(name, collected, interactive=False, mol_data=None,
-                     ylabel="NICS", suffix="", tag=""):
+                     ylabel="NICS", suffix="", tag="", ftag=_FTAG):
     """
     collected : list of (height, dist_list, nics_list, xy_arr).
     X,Y = actual molecular XY coordinates of each scan point.
@@ -684,7 +712,7 @@ def _plot_predixy_3d(name, collected, interactive=False, mol_data=None,
     all_nics_flat = [n for _, _, nics, _ in collected for n in nics]
     z_mol = min(all_nics_flat) - 1.0
 
-    png_name = f"{name}_prediXY_3D{suffix}.png"
+    png_name = f"{name}_{ftag}_3D{suffix}.png"
     fig_mpl  = plt.figure(figsize=(9, 7))
     ax       = fig_mpl.add_subplot(111, projection="3d")
 
@@ -711,7 +739,7 @@ def _plot_predixy_3d(name, collected, interactive=False, mol_data=None,
     ax.set_xlabel("X (Å)")
     ax.set_ylabel("Y (Å)")
     ax.set_zlabel(f"{ylabel} (ppm)")
-    ax.set_title(f"{name} — PREDI-XY 3D{tag}")
+    ax.set_title(f"{name} — NICS scan along rings, 3D{tag}")
     if len(collected) > 1:
         ax.legend(loc="best", fontsize=8)
     fig_mpl.tight_layout()
@@ -780,9 +808,9 @@ def _plot_predixy_3d(name, collected, interactive=False, mol_data=None,
                 yaxis=dict(**_ax_clean, title="Y (Å)"),
                 zaxis=dict(**_ax_clean, title=f"{ylabel} (ppm)"),
             ),
-            title=f"{name} — PREDI-XY 3D{tag}",
+            title=f"{name} — NICS scan along rings, 3D{tag}",
         )
-        html_3d = f"{name}_prediXY_3D{suffix}.html"
+        html_3d = f"{name}_{ftag}_3D{suffix}.html"
         fig_px.write_html(html_3d)
         return png_name, html_3d
 
@@ -854,13 +882,13 @@ def _plot_predixy_line(prefix, dist, values, ylabel, title, interactive=False):
     return names
 
 
-def _analyze_one_path(name, path_idx, prog, interactive, pseudo_pi_default):
+def _analyze_one_path(name, path_idx, prog, interactive, pseudo_pi_default, ftag):
     """
-    Analyze a single PREDI-XY path.
+    Analyze a single ring path.
     Returns (list of (h, dist, nics, nics_zz, xy), pseudo_pi).
     """
     key_pts, path_indices, heights, step, batch_size, n_pts_total, batch_records, pseudo_pi = \
-        _load_meta(name, path_idx=path_idx)
+        _load_meta(name, path_idx=path_idx, ftag=ftag)
     if pseudo_pi is None:
         pseudo_pi = pseudo_pi_default
     tag = "  [pseudo-π]" if pseudo_pi else ""
@@ -872,14 +900,14 @@ def _analyze_one_path(name, path_idx, prog, interactive, pseudo_pi_default):
     pts_plane, cum_dist = interpolate_path(key_pts, step=step)
     p_label = f"p{path_idx:02d}" if path_idx is not None else None
 
-    print(f"\n{'--- ' if p_label else ''}PREDI-XY path: "
+    print(f"\n{'--- ' if p_label else ''}Ring path: "
           f"{' → '.join(str(i) for i in path_indices)}{tag}")
 
     collected = []
 
     for h in heights:
         h_tag  = f"h{h:.2f}".replace(".", "p")
-        prefix = _prefix(name, h, path_idx=path_idx)
+        prefix = _prefix(name, h, path_idx=path_idx, ftag=ftag)
 
         h_batches = sorted(
             [(b, start, end) for (ht, b, start, end) in batch_records if ht == h_tag],
@@ -919,7 +947,7 @@ def _analyze_one_path(name, path_idx, prog, interactive, pseudo_pi_default):
             for d, n, z in zip(dist, nics, nics_zz):
                 f.write(f"{d:.8f},{n:.8f},{z:.8f}\n")
 
-        title = (f"{name} — PREDI-XY  (h = {h:.2f} Å)"
+        title = (f"{name} — NICS scan along rings  (h = {h:.2f} Å)"
                  + (f"  [{p_label}]" if p_label else "") + tag)
         written = [csv_name]
         written += _plot_predixy_line(prefix, dist, nics, "NICS", title, interactive)
@@ -933,7 +961,7 @@ def _analyze_one_path(name, path_idx, prog, interactive, pseudo_pi_default):
 def run_predixy_analyze(cfg, name, program, xyz_file, n_real, interactive=False):
     prog = program.lower()
 
-    print(f"\n=== PREDI-XY (analyze) ===")
+    print(f"\n=== NICS SCAN ALONG RINGS (analyze) ===")
     print(f"Molecule : {name}  |  Program : {program}")
 
     mol_data = None
@@ -948,14 +976,9 @@ def run_predixy_analyze(cfg, name, program, xyz_file, n_real, interactive=False)
                              and _is_ch_only(symbols_viz))
         _warn_if_not_planar(coords_viz)
 
-    # Discover metadata files: single-path (old naming) or multi-path (p00, p01, …)
-    all_path_indices = []
-    if os.path.isfile(f"{name}_prediXY_path.txt"):
-        all_path_indices.append(None)
-    p = 0
-    while os.path.isfile(f"{name}_prediXY_p{p:02d}_path.txt"):
-        all_path_indices.append(p)
-        p += 1
+    # Discover metadata files: single path or several paths (p00, p01, …).
+    # The results keep the file tag of the calculations they come from.
+    ftag, all_path_indices = _find_meta(name)
 
     if not all_path_indices:
         raise SystemExit(
@@ -968,7 +991,7 @@ def run_predixy_analyze(cfg, name, program, xyz_file, n_real, interactive=False)
     all_collected = []
     for path_idx in all_path_indices:
         collected, pseudo_pi = _analyze_one_path(
-            name, path_idx, prog, interactive, pseudo_pi_default
+            name, path_idx, prog, interactive, pseudo_pi_default, ftag
         )
         if collected:
             all_collected.append((path_idx, collected, pseudo_pi))
@@ -984,7 +1007,7 @@ def run_predixy_analyze(cfg, name, program, xyz_file, n_real, interactive=False)
             label   = f"_{p_label}" if p_label else ""
             png_3d, html_3d = _plot_predixy_3d(
                 f"{name}{label}", series, interactive=interactive, mol_data=mol_data,
-                ylabel=ylabel, suffix=suffix, tag=tag,
+                ylabel=ylabel, suffix=suffix, tag=tag, ftag=ftag,
             )
             msg = f"[ok] 3D{label} → {png_3d}"
             if html_3d:
@@ -994,6 +1017,6 @@ def run_predixy_analyze(cfg, name, program, xyz_file, n_real, interactive=False)
         if len(selected) > 1:
             tag = "  [pseudo-π]" if all_collected[0][2] else ""
             _plot_predixy_overlay(name, selected, interactive=interactive,
-                                  ylabel=ylabel, suffix=suffix, tag=tag)
+                                  ylabel=ylabel, suffix=suffix, tag=tag, ftag=ftag)
 
     print("\nDone.")

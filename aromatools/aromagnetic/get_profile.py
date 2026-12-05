@@ -229,11 +229,11 @@ def run_vertical_profile(cfg, ats, coords, name, gen_flag, pseudo_pi_flag):
 def run_horizontal_profile(cfg, ats, coords, name, gen_flag, pseudo_pi_flag):
     hp_block    = cfg.get("HP", {})
     nics_xy_on  = _truthy(hp_block.get("NICS_SCAN_XY", "NO"))
-    predixy_on  = _truthy(hp_block.get("PREDI_XY",     "NO"))
+    predixy_on  = _truthy(hp_block.get("NICS_SCAN_RINGS", "NO"))
 
     if not nics_xy_on and not predixy_on:
         raise SystemExit(
-            "ERROR: BEGIN_HP block found but neither NICS_SCAN_XY nor PREDI_XY is YES."
+            "ERROR: BEGIN_HP block found but neither NICS_SCAN_XY nor NICS_SCAN_RINGS is YES."
         )
 
     # ---- NICS_SCAN_XY ----
@@ -303,7 +303,7 @@ def run_horizontal_profile(cfg, ats, coords, name, gen_flag, pseudo_pi_flag):
         write_hp_xyz(xyz_out, ats, all_pts_for_xyz)
         print(f"[ok] Wrote horizontal profiles XYZ: {xyz_out}")
 
-    # ---- PREDI_XY ----
+    # ---- NICS_SCAN_RINGS ----
     if predixy_on:
         run_predixy_prepare(cfg, ats, coords, name,
                             gen_flag=gen_flag,
