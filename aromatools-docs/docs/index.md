@@ -142,7 +142,6 @@ Planned improvements for upcoming versions include:
 - Implementation of workflows compatible with **ADF** and other electronic structure programs
 - Calculation of the magnetic response of AroMagnetic with **PySCF**
 - Improved exploitation of **molecular symmetry** in the profile module and **NICS-scan**
-- Support for reading output files (.out, .log) from ORCA and Gaussian, and other ASE-compatible formats
 
 These developments aim to improve the interpretation of magnetic response descriptors and facilitate the connection between molecular electronic structure and aromatic behavior.
 
