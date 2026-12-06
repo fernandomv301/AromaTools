@@ -124,7 +124,7 @@ VTK_FILES         YES              # YES or NO
 END_GRID
 ```
 
-The three lines of the module switchboard (`GRID_MODULE`, `PROFILE_MODULE`, `NICS_SCAN_XY_MODULE`) are read only by the command `amg mo`, which needs `GRID_MODULE ON`. `amg run` and `amg get` detect what to do from the block that is present in the file (`BEGIN_GRID`, `BEGIN_VP` or `BEGIN_HP`).
+The three lines of the module switchboard (`GRID_MODULE`, `PROFILE_MODULE`, `NICS_SCAN_XY_MODULE`) are read only by the command `amg mo`. For a grid it needs `GRID_MODULE ON`; for vertical profiles it needs no switch, because the `BEGIN_VP` block is enough. `amg run` and `amg get` detect what to do from the block that is present in the file (`BEGIN_GRID`, `BEGIN_VP` or `BEGIN_HP`).
 
 ### Choosing the number of points: the voxel size
 
@@ -526,7 +526,7 @@ Depending on the selected module, this command generates .cube files (and .vtk f
 
 ### Molecular orbital decomposition of the shielding tensor (Gaussian only)
 
-The induced magnetic field (B<sup>ind</sup>) and the NICS can be split into the contributions of groups of canonical molecular orbitals (for example core, σ and π orbitals). AroMagnetic reads these contributions from the Gaussian outputs, where they are printed by the natural chemical shielding (NCS) analysis of **NBO6**, so this analysis requires Gaussian with NBO6. It is available for the **grid module**, and it produces one set of `.cube` files for each group of orbitals.
+The induced magnetic field (B<sup>ind</sup>) and the NICS can be split into the contributions of groups of canonical molecular orbitals (for example core, σ and π orbitals). AroMagnetic reads these contributions from the Gaussian outputs, where they are printed by the natural chemical shielding (NCS) analysis of **NBO6**, so this analysis requires Gaussian with NBO6. It is available for the **grid module**, where it produces one set of `.cube` files for each group of orbitals, and for the **vertical profiles** (`BEGIN_VP`), where it produces the profiles of B<sup>ind</sup><sub>z</sub> and NICS, the ring current strength (RCS) and the INICS of each group.
 
 **1. Identify the molecular orbitals.** Before defining the groups, you need to know which molecular orbital is core, σ, π, etc. This is done once, in a separate Gaussian calculation of the same molecule (same geometry, functional and basis set as in the AroMagnetic calculation, without the dummy atoms), for example:
 
@@ -579,7 +579,9 @@ When the `KEYWORD_LINE` contains `POP=NBO6read` (or `NBOread`, `NBO7read`), `amg
 ```text
 amg mo
 ```
-It plays the role of `amg get` for the orbital decomposition: instead of a single set of files for the total magnetic response, it writes the following files for each group `<NAME>` of the `BEGIN_ORBITALS` block (and `.vtk` files too, if `VTK_FILES YES` is set in the `BEGIN_GRID` block):
+It plays the role of `amg get` for the orbital decomposition: instead of a single set of files for the total magnetic response, it writes the files of each group `<NAME>` of the `BEGIN_ORBITALS` block.
+
+**Grid module.** For each group it writes (and `.vtk` files too, if `VTK_FILES YES` is set in the `BEGIN_GRID` block):
 
 | File | Content |
 |------|---------|
@@ -588,8 +590,19 @@ It plays the role of `amg get` for the orbital decomposition: instead of a singl
 | `<name_molecule>_Bindz_<NAME>.cube` | z component of B<sup>ind</sup> due to the orbitals of the group |
 | `<name_molecule>_NICS_<NAME>.cube` | NICS due to the orbitals of the group |
 
+**Vertical profiles.** The input file has the `BEGIN_VP` block of the vertical profiles (and `POP=NBO6read` in the `KEYWORD_LINE`, as in step 2), with no switch of the module. For each ring, `amg mo` writes:
+
+| File | Content |
+|------|---------|
+| `<name_molecule>_ring0000_mo.csv` | distance to the ring center, and NICS and B<sup>ind</sup><sub>z</sub> (ppm) of each group |
+| `<name_molecule>_ring0000_NICS_mo.png` | NICS of each group as a function of the distance |
+| `<name_molecule>_ring0000_Bindz_mo.png` | B<sup>ind</sup><sub>z</sub> of each group as a function of the distance |
+| `int_out_mo.txt` | for each ring and each group, the integral of B<sup>ind</sup><sub>z</sub>, the **ring current strength** (nA/T) and the integral of NICS (**INICS**) |
+
+The integrals are calculated exactly as in `amg get` (Romberg method and Ampère–Maxwell law), and `int_out_mo.txt` also gives the sum over all the groups, which equals the total RCS and INICS of `int_out.txt` (the file written by `amg get`, which `amg mo` does not overwrite). The RCS is therefore partitioned into the contributions of the core, σ and π orbitals, or of any other groups that you define. As in `amg get`, the profile must be long enough for B<sup>ind</sup><sub>z</sub> to decay, since the integral is truncated at the last point; this matters especially for the slowly decaying contributions of the π orbitals. If the `BEGIN_VP` block is combined with a `BEGIN_HP` block, only the vertical profiles are decomposed.
+
 !!! note
-    The molecular orbital analysis is implemented for the grid module (`GRID_MODULE ON`) and for Gaussian. With ORCA, or with the profile and NICS-XY-scan modules, the decomposition is not available.
+    The molecular orbital analysis is implemented for the grid module and for the vertical profiles, and only for Gaussian. With ORCA, or with the NICS-XY-scan (`BEGIN_HP`), the decomposition is not available.
 
 ### Available commands
 
@@ -608,7 +621,7 @@ Use the same file at every step of the workflow (`amg run`, then `amg get`, etc.
 |---------|-------------|
 | `amg run [INPUT]` | Generates the quantum chemistry input files from `INPUT.txt` (or from the file `INPUT`, if one is given) |
 | `amg get [INPUT]` | Reads the outputs and generates the `.csv` files, plots and integrals; the `--interactive` option also writes interactive `.html` plots for the scans along ring paths |
-| `amg mo [INPUT]` | Performs the molecular orbital decomposition analysis (Gaussian and grid module only) |
+| `amg mo [INPUT]` | Performs the molecular orbital decomposition analysis (Gaussian only; grid module and vertical profiles) |
 | `amg rings [INPUT]` | Saves an image with the ring numbering (`<NAME_MOLECULE>_rings.png`) to choose `RING_PATH` |
 | `amg reset` | Removes the files generated by a previous run |
 | `amg check` | Verifies that the Gaussian or ORCA calculations finished correctly |

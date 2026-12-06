@@ -16,13 +16,13 @@ from . import parser_mo
 from .amg_read_input import read_input
 from .get_cube import *
 from .tools import _parse_heights
-from .get_results import romberg
+from .get_results import romberg, build_vp_distances
 
 # ======================================== For MO ========================================
 
 MU_0 = 4.0 * math.pi * 1.0e-7
-BOHR_M = 5.29177210903e-11
-PROP_1_OVER_MU0 = (1.0 / MU_0) * BOHR_M * 1.0e3
+ANGSTROM_M = 1.0e-10
+PROP_1_OVER_MU0 = (1.0 / MU_0) * ANGSTROM_M * 1.0e3   # nA/T per (ppm·Å)
 
 def integrate_series(x, y, tol=1e-6):
     x = np.array(x, float)
@@ -35,7 +35,8 @@ def integrate_series(x, y, tol=1e-6):
     return float(val), int(it)
 
 
-def ring_current_from_bindz(integral_bindz, symmetry=4.0):
+def ring_current_from_bindz(integral_bindz, symmetry=2.0):
+    # The profile covers one side of the plane, so the Ampère–Maxwell integral is doubled.
     factor = PROP_1_OVER_MU0 * float(symmetry)
     return float(-factor * integral_bindz)
 
@@ -112,9 +113,15 @@ def detect_active_module(cfg):
         if _truthy(mods.get(key, False)):
             active.append(key)
 
+    if not active and cfg.get("VP") and not cfg.get("GRID"):
+        # Vertical profile: no switch is needed, the BEGIN_VP block is enough
+        # (a BEGIN_HP block, if present, is not decomposed).
+        active = ["PROFILE_MODULE"]
+
     if len(active) != 1:
         raise SystemExit(
-            f"ERROR: exactly one module must be active in INPUT.txt. "
+            f"ERROR: exactly one module must be active in INPUT.txt "
+            f"(GRID_MODULE ON for a grid, or a BEGIN_VP block for vertical profiles). "
             f"Detected active modules: {active}"
         )
 
@@ -195,16 +202,20 @@ def _validate_xyz_lengths(prefix, expected, labels, data_dict, what):
         )
 
 def run_mo_profile(cfg, name, spec, others_labels, labels):
-    profile = cfg.get("PROFILE", {})
+    """
+    MO decomposition of the vertical profiles (BEGIN_VP): for every ring and every group of
+    orbitals, B_ind,z and NICS along the ring axis, and the ring current strength (RCS) and
+    INICS of the group. Since both integrals are linear in the shielding, the sum over the groups
+    gives the total RCS and INICS.
+    """
+    profile = cfg.get("VP", {})
     if "NUM_GA" not in profile:
         raise SystemExit(
-            "PROFILE mode: NUM_GA must be defined in INPUT.txt (BEGIN_PROFILE)"
+            "PROFILE mode: NUM_GA must be defined in INPUT.txt (BEGIN_VP)"
         )
 
     expected = int(profile["NUM_GA"])
-    grid = cfg.get("GRID", {})
-    da_max = int(profile.get("GA_MAX", grid.get("GA_MAX", expected)))
-    dist = build_profile_distances(profile)
+    dist = build_vp_distances(profile)
     prefixes = find_profile_prefixes(name)
 
     if len(dist) != expected:
@@ -229,6 +240,9 @@ def run_mo_profile(cfg, name, spec, others_labels, labels):
     "\n"
     ]
 
+    # Every ring is a single set of ghost atoms (NUM_GA points), so the parsers read it with
+    # da_max = NUM_GA; the external field of the vertical profile is fixed along z.
+    da_max = expected
     Bext = np.array((0.0, 0.0, 1.0), float)
     for prefix in prefixes:
         print(f"[info] MO-profile: {prefix}")
@@ -283,21 +297,6 @@ def run_mo_profile(cfg, name, spec, others_labels, labels):
         plt.savefig(f"{prefix}_Bindz_mo.png", dpi=200)
         plt.close()
         print(f"[ok] {out_csv}, {prefix}_NICS_mo.png, {prefix}_Bindz_mo.png")
-        for lb in labels:
-            plt.figure()
-            plt.plot(dist, bindz_mo[lb])
-            plt.xlabel("Distance (Å)")
-            plt.ylabel("Bindz (ppm)")
-            plt.tight_layout()
-            plt.savefig(f"{prefix}_Bindz_{lb}.png", dpi=200)
-            plt.close()
-            plt.figure()
-            plt.plot(dist, nics_mo[lb])
-            plt.xlabel("Distance (Å)")
-            plt.ylabel("NICS (ppm)")
-            plt.tight_layout()
-            plt.savefig(f"{prefix}_NICS_{lb}.png", dpi=200)
-            plt.close()
         npts = len(dist)
         if npts < 2:
             block.append(f"{prefix}\n")
@@ -312,31 +311,42 @@ def run_mo_profile(cfg, name, spec, others_labels, labels):
         block.append(f"Points                  : {npts}\n")
         block.append(f"Distance range [Å]      : {x0:.6f} -> {x1:.6f}\n")
         block.append(f"Step [Å]                : {step_A:.6f}\n")
+        sum_current = 0.0
+        sum_inics = 0.0
+        inics_ok = True
         for lb in labels:
             block.append(f"\n[MO group: {lb}]\n")
             I_bindz, it = integrate_series(dist, bindz_mo[lb], tol=1e-6)
-            current = ring_current_from_bindz(I_bindz, symmetry=4.0)
+            current = ring_current_from_bindz(I_bindz, symmetry=2.0)
+            sum_current += current
             block.append(f"Integral Bindz [ppm·Å]  : {I_bindz:.10f}\n")
             block.append(f"Romberg iterations      : {it}\n")
             block.append(f"1/mu0 factor            : {PROP_1_OVER_MU0:.10f}\n")
-            block.append(f"Ring current [nA/T]     : {current:.10f}\n")
+            block.append(f"Total factor            : {PROP_1_OVER_MU0 * 2.0:.10f}\n")
+            block.append(f"=========== Ring current [nA/T]   : {current:.10f} ===========\n")
             nics_vals = np.array(nics_mo[lb], float)
-            if not np.all(np.isnan(nics_vals)):
-                valid = [(d, n) for d, n in zip(dist, nics_vals) if not np.isnan(n)]
-                if len(valid) >= 2:
-                    d2 = [p[0] for p in valid]
-                    n2 = [p[1] for p in valid]
-                    I_nics, itn = integrate_series(d2, n2, tol=1e-6)
-                    block.append(f"Integral NICS [ppm·Å]   : {I_nics:.10f}\n")
-                    block.append(f"NICS Romberg iterations : {itn}\n")
-                else:
-                    block.append("Integral NICS [ppm·Å]   : not available\n")
+            valid = [(d, n) for d, n in zip(dist, nics_vals) if not np.isnan(n)]
+            if len(valid) >= 2:
+                d2 = [p[0] for p in valid]
+                n2 = [p[1] for p in valid]
+                I_nics, itn = integrate_series(d2, n2, tol=1e-6)
+                sum_inics += I_nics
+                block.append(f"=========== Integral NICS [ppm·Å] : {I_nics:.10f} ===========\n")
+                block.append(f"NICS Romberg iterations : {itn}\n")
             else:
+                inics_ok = False
                 block.append("Integral NICS [ppm·Å]   : not available\n")
 
-        with open("int_out.txt", "w", encoding="utf-8") as f:
-            f.writelines(block)
-        print("[done] Wrote int_out.txt")
+        block.append("\n[Sum of all MO groups]\n")
+        block.append(f"=========== Ring current [nA/T]   : {sum_current:.10f} ===========\n")
+        if inics_ok:
+            block.append(f"=========== Integral NICS [ppm·Å] : {sum_inics:.10f} ===========\n")
+        block.append("\n")
+
+    # int_out.txt belongs to 'amg get' (total values); the MO values are kept apart
+    with open("int_out_mo.txt", "w", encoding="utf-8") as f:
+        f.writelines(block)
+    print("[done] Wrote int_out_mo.txt")
 
     print("Done! MO profile CSV/plots generated!")
 

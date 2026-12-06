@@ -34,8 +34,8 @@ def _warn_bad_terminations(out_files):
 # ============================================================
 
 MU_0              = 4.0 * math.pi * 1.0e-7
-BOHR_M            = 5.29177210903e-11
-PROP_1_OVER_MU0   = (1.0 / MU_0) * BOHR_M * 1.0e3   # nA/T per (ppm·Å)
+ANGSTROM_M        = 1.0e-10
+PROP_1_OVER_MU0   = (1.0 / MU_0) * ANGSTROM_M * 1.0e3   # nA/T per (ppm·Å)
 
 
 # ============================================================
@@ -361,7 +361,9 @@ def integrate_series(x, y, tol=1e-6):
     return float(val), int(it)
 
 
-def ring_current_from_bindz(integral_bindz, symmetry=4.0):
+def ring_current_from_bindz(integral_bindz, symmetry=2.0):
+    # Ampère–Maxwell: I = (1/mu0) * integral of Bz along the whole axis. The profile covers
+    # only one side of the plane, so the integral is doubled (symmetry = 2).
     return float(-PROP_1_OVER_MU0 * float(symmetry) * integral_bindz)
 
 
@@ -478,7 +480,7 @@ def analyze_vertical_profile(cfg, name, program, xyz_file, n_real):
         # Romberg integration of Bindz
         I_bindz, it      = integrate_series(dist, bindz)
         factor_rc        = PROP_1_OVER_MU0 * 2.0
-        current          = ring_current_from_bindz(I_bindz, symmetry=4.0)
+        current          = ring_current_from_bindz(I_bindz, symmetry=2.0)
         summary.append(f"Integral Bindz [ppm·Å]  : {I_bindz:.10f}\n")
         summary.append(f"Romberg iterations      : {it}\n")
         summary.append(f"1/mu0 factor            : {PROP_1_OVER_MU0:.10f}\n")
