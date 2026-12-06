@@ -16,7 +16,7 @@ from . import parser_mo
 from .amg_read_input import read_input
 from .get_cube import *
 from .tools import _parse_heights
-from .get_results import romberg, build_vp_distances
+from .get_results import romberg, build_vp_distances, read_unique_rings
 
 # ======================================== For MO ========================================
 
@@ -217,6 +217,7 @@ def run_mo_profile(cfg, name, spec, others_labels, labels):
     expected = int(profile["NUM_GA"])
     dist = build_vp_distances(profile)
     prefixes = find_profile_prefixes(name)
+    unique = read_unique_rings(name) if _truthy(profile.get("UNIQUE_RINGS", "NO")) else {}
 
     if len(dist) != expected:
         raise SystemExit(
@@ -342,6 +343,12 @@ def run_mo_profile(cfg, name, spec, others_labels, labels):
         if inics_ok:
             block.append(f"=========== Integral NICS [ppm·Å] : {sum_inics:.10f} ===========\n")
         block.append("\n")
+        equivalents = unique.get(prefix[-4:], [])
+        if equivalents:
+            block.append(
+                f"Rings {', '.join(equivalents)} were not calculated: they are equivalent by "
+                f"symmetry to ring {prefix[-4:]}, so the results of {prefix} apply to them.\n\n"
+            )
 
     # int_out.txt belongs to 'amg get' (total values); the MO values are kept apart
     with open("int_out_mo.txt", "w", encoding="utf-8") as f:

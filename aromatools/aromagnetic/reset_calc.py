@@ -22,6 +22,8 @@ def main():
         "*.csv",
         "*.png",
         "int_out.txt",
+        "int_out_mo.txt",
+        "*_unique_rings.txt",
         "*.out",
         "*.cube",
         "*.vtk",

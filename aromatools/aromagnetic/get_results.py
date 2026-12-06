@@ -93,6 +93,28 @@ def find_ring_csvs(name):
     return csvs
 
 
+def read_unique_rings(name):
+    """
+    Read <name>_unique_rings.txt, written by 'amg run' when UNIQUE_RINGS YES.
+    Returns {representative ring: [equivalent rings]} with the ring numbers as 4-digit strings.
+    """
+    path = f"{name}_unique_rings.txt"
+    if not os.path.isfile(path):
+        raise SystemExit(
+            f"ERROR: UNIQUE_RINGS YES, but {path} was not found. "
+            "It is written by 'amg run' (run it again in this folder with the same INPUT.txt)."
+        )
+    groups = {}
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or ":" not in line:
+                continue
+            rep, eq = line.split(":", 1)
+            groups[rep.strip()] = eq.split()
+    return groups
+
+
 # ============================================================
 #  QC output parsers  (ORCA and Gaussian, shared by VP and HP)
 # ============================================================
@@ -375,6 +397,7 @@ def analyze_vertical_profile(cfg, name, program, xyz_file, n_real):
     vp_block  = cfg.get("VP", {})
     distances = build_vp_distances(vp_block)
     groups    = find_ring_outputs(name)
+    unique    = read_unique_rings(name) if _truthy(vp_block.get("UNIQUE_RINGS", "NO")) else {}
 
     if not groups:
         raise SystemExit(
@@ -395,8 +418,11 @@ def analyze_vertical_profile(cfg, name, program, xyz_file, n_real):
         f"Program             : {program}\n",
         f"XYZ                 : {xyz_file}\n",
         f"CSV files found     : {len(groups)}\n",
-        "\n",
     ]
+    if unique:
+        n_eq = sum(len(v) for v in unique.values())
+        summary.append(f"UNIQUE_RINGS        : YES ({n_eq} ring(s) not calculated, results replicated)\n")
+    summary.append("\n")
 
     for prefix, out_files in sorted(groups.items()):
         print(f"[info] {prefix}: reading {len(out_files)} file(s)")
@@ -486,18 +512,38 @@ def analyze_vertical_profile(cfg, name, program, xyz_file, n_real):
         summary.append(f"1/mu0 factor            : {PROP_1_OVER_MU0:.10f}\n")
         summary.append(f"Total factor            : {factor_rc:.10f}\n")
         summary.append(f"=========== Ring current [nA/T]   : {current:.10f} ===========\n")
+        rc_line = f"=========== Ring current [nA/T]   : {current:.10f} ===========\n"
+        nics_line = None
 
         # Romberg integration of NICS
         nics_valid = [(d, n) for d, n in zip(dist, nics) if not np.isnan(n)]
         if len(nics_valid) >= 2:
             d2, n2    = zip(*nics_valid)
             I_nics, itn = integrate_series(list(d2), list(n2))
-            summary.append(f"=========== Integral NICS [ppm·Å] : {I_nics:.10f} ===========\n")
+            nics_line = f"=========== Integral NICS [ppm·Å] : {I_nics:.10f} ===========\n"
+            summary.append(nics_line)
             summary.append(f"NICS Romberg iterations : {itn}\n")
         else:
             summary.append("Integral NICS [ppm·Å]   : not available (missing NICS values)\n")
 
         summary.append("\n")
+
+        # rings equivalent by symmetry (UNIQUE_RINGS YES): same values, not calculated
+        ring_id = prefix[-4:]
+        equivalents = unique.get(ring_id, [])
+        if equivalents:
+            summary.append(
+                f"Rings {', '.join(equivalents)} were not calculated: they are equivalent by "
+                f"symmetry to ring {ring_id}, so the results of {prefix} are replicated for them.\n\n"
+            )
+        for eq in equivalents:
+            summary.append(f"{name}_ring{eq}\n")
+            summary.append("------------------------------------------\n")
+            summary.append(f"Equivalent by symmetry to ring {ring_id} ({prefix}): results replicated\n")
+            summary.append(rc_line)
+            if nics_line:
+                summary.append(nics_line)
+            summary.append("\n")
 
     with open("int_out.txt", "w", encoding="utf-8") as f:
         f.writelines(summary)

@@ -9,6 +9,8 @@ import numpy as np
 import networkx as nx
 from ase import io as ase_io
 from ase.data import atomic_numbers, covalent_radii
+from pymatgen.core import Molecule
+from pymatgen.symmetry.analyzer import PointGroupAnalyzer
 
 # AromaTools modules
 from .tools import orient, _truthy, _parse_heights
@@ -79,6 +81,75 @@ def _setup_mol_graph(symbols, coords, bond_tol=0.4):
 def get_cycles(symbols, coords, bond_tol=0.4):
     G = _setup_mol_graph(symbols, coords, bond_tol=bond_tol)
     return nx.minimum_cycle_basis(G)
+
+
+def find_equivalent_rings(symbols, coords, cycles, tol=0.01):
+    """
+    Group the rings that are equivalent by symmetry.
+
+    Two rings are equivalent when a symmetry operation of the molecule maps the atoms of one
+    onto the atoms of the other. Only the operations that leave the z axis unchanged (rotations
+    about z and mirror planes that contain z) are used, because the vertical profiles and the
+    external field are defined along z: the result is then valid also for non-planar molecules,
+    and it never groups rings that are not equivalent (at worst it finds fewer equivalences).
+
+    Returns (orbits, point_group): the orbits are lists of ring numbers in ascending order, the
+    first one of each list being the representative ring.
+    """
+    n = len(cycles)
+    singletons = [[i] for i in range(n)]
+    try:
+        mol = Molecule(symbols, coords)
+        pga = PointGroupAnalyzer(mol, tolerance=tol)
+        point_group = str(getattr(pga, "sch_symbol", "UNKNOWN"))
+        center = mol.center_of_mass
+        rotations = [np.array(op.rotation_matrix, float) for op in pga.get_symmetry_operations()]
+    except Exception:
+        return singletons, "unknown"
+
+    coords = np.asarray(coords, float)
+    perms = []
+    for R in rotations:
+        if abs(R[2, 2] - 1.0) > 1e-6:
+            continue
+        moved = (coords - center) @ R.T + center
+        perm = []
+        for pos, sym in zip(moved, symbols):
+            d = np.linalg.norm(coords - pos, axis=1)
+            j = int(np.argmin(d))
+            if d[j] > max(tol, 1e-3) or symbols[j] != sym:
+                perm = None
+                break
+            perm.append(j)
+        if perm is not None:
+            perms.append(perm)
+
+    ring_sets = [frozenset(int(i) for i in c) for c in cycles]
+    orbits, seen = [], set()
+    for i, ring in enumerate(ring_sets):
+        if i in seen:
+            continue
+        orbit = [j for j, other in enumerate(ring_sets)
+                 if any(frozenset(perm[a] for a in ring) == other for perm in perms)]
+        orbit = sorted(set(orbit) | {i})
+        seen.update(orbit)
+        orbits.append(orbit)
+    return orbits, point_group
+
+
+def write_unique_rings_file(name, point_group, tol, orbits):
+    """
+    Write <name>_unique_rings.txt: which rings were calculated and which ones they represent.
+    'amg get' reads it to replicate the results in int_out.txt.
+    """
+    path = f"{name}_unique_rings.txt"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# Rings equivalent by symmetry (UNIQUE_RINGS YES)\n")
+        f.write(f"# Point group: {point_group} (symmetry tolerance {tol} A)\n")
+        f.write("# Format -> representative ring (calculated): equivalent rings (not calculated)\n")
+        for orbit in orbits:
+            f.write(f"{orbit[0]:04d}: " + " ".join(f"{j:04d}" for j in orbit[1:]) + "\n")
+    return path
 
 
 def ring_center(coords, atom_indices):
@@ -198,10 +269,27 @@ def run_vertical_profile(cfg, ats, coords, name, gen_flag, pseudo_pi_flag):
     print(f"Bond tol (Å)   : {bond_tol}")
     print("Profile normal is oriented with fixed reference field (0,0,1).")
 
+    # UNIQUE_RINGS YES: inputs only for one ring of each group of rings equivalent by symmetry
+    ring_ids = list(range(len(cycles)))
+    if _truthy(vp_block.get("UNIQUE_RINGS", "NO")):
+        sym_tol = float(vp_block.get("SYM_TOL", 0.01))
+        orbits, point_group = find_equivalent_rings(symbols, coords, cycles, tol=sym_tol)
+        ring_ids = [orbit[0] for orbit in orbits]
+        path = write_unique_rings_file(name, point_group, sym_tol, orbits)
+        print(f"Point group    : {point_group}")
+        print(f"UNIQUE_RINGS   : {len(orbits)} different ring type(s) for {len(cycles)} ring(s)")
+        for orbit in orbits:
+            if len(orbit) > 1:
+                print(f"  ring {orbit[0]:04d} represents rings " + ", ".join(f"{j:04d}" for j in orbit[1:]))
+            else:
+                print(f"  ring {orbit[0]:04d} has no equivalent rings")
+        print(f"[ok] Wrote {path}")
+
     cfg_flat = flatten_cfg(cfg, section="VP")
     all_profile_pts = []
 
-    for rid, atom_indices in enumerate(cycles):
+    for rid in ring_ids:
+        atom_indices = cycles[rid]
         center = ring_center(coords, atom_indices)
         ring_coords = coords[np.array(atom_indices, dtype=int)]
         nvec = ring_normal(ring_coords)

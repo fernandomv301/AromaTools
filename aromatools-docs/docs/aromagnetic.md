@@ -259,7 +259,20 @@ END_VP
 | `END` | Distance of the last point (Å). Logarithmic scale only | `5.0` |
 | `NUM_GA` | Number of ghost atoms of each profile | `100` |
 | `GA_MAX` | Maximum number of ghost atoms per input file. If the profile has more points, `amg run` splits it into several files (`<NAME_MOLECULE>_ring0000_0000`, `<NAME_MOLECULE>_ring0000_0001`, ...) that can be run separately | all the points in one file |
+| `UNIQUE_RINGS` | `YES` generates the input files of only one ring of each group of rings that are equivalent by symmetry (see below) | `NO` |
+| `SYM_TOL` | Tolerance (Å) used to find the symmetry of the molecule when `UNIQUE_RINGS YES` | `0.01` |
 | `BOND_TOL` | Tolerance (Å) added to the sum of the covalent radii to decide whether two atoms are bonded when the rings are detected | `0.4` |
+
+**Rings equivalent by symmetry.** In symmetric molecules, several rings have exactly the same profile (the six outer rings of coronene, for example), so repeating their calculations is a waste. With `UNIQUE_RINGS YES`, `amg run` finds the point group of the molecule, groups the rings that a symmetry operation maps onto each other, and generates the inputs of only one ring of each group (the one with the lowest number). It prints the groups on the screen and writes them in `<NAME_MOLECULE>_unique_rings.txt`. For coronene:
+
+```text
+Point group    : D6h
+UNIQUE_RINGS   : 2 different ring type(s) for 7 ring(s)
+  ring 0000 represents rings 0001, 0003, 0004, 0005, 0006
+  ring 0002 has no equivalent rings
+```
+
+Only the operations that keep the z axis fixed (rotations about z and mirror planes that contain z) are used, because the profiles and the external field are defined along z. Therefore the rings that are grouped are always equivalent, also in non-planar molecules; at worst, fewer equivalences are found. In a molecule with a single ring (benzene) there is nothing to group, and the option has no effect. `amg get` (and `amg mo`) read `<NAME_MOLECULE>_unique_rings.txt` and, in `int_out.txt`, state which rings were not calculated and replicate for them the results of the ring that represents them. Use the same `INPUT.txt` in `amg run` and `amg get`.
 
 `BEGIN_VP` cannot be combined with `BEGIN_GRID` in the same file (use a separate `INPUT.txt` for the grid), but it can be combined with `BEGIN_HP` (see below).
 
@@ -270,7 +283,7 @@ END_VP
 - a `.csv` file (`<NAME_MOLECULE>_ring0000.csv`) with the distance to the ring center, $B^{ind}_{z}$ and NICS, in ppm;
 - plots of $B^{ind}_{z}$ and NICS as a function of the distance (`.png`).
 
-It also writes `int_out.txt`, which collects for each ring the integral of $B^{ind}_{z}$ and the **ring current strength** (nA/T) obtained from it with the Ampère–Maxwell law, and the integral of NICS (**INICS**). The integrals are computed with the Romberg method on the profile, so use a step small enough (`DELTA_Z` of 0.1 Å or less) and a profile long enough for the field to decay.
+It also writes `int_out.txt`, which collects for each ring the integral of $B^{ind}_{z}$ and the **ring current strength** (nA/T) obtained from it with the Ampère–Maxwell law, and the integral of NICS (**INICS**). The integrals are computed with the Romberg method on the profile, so use a step small enough (`DELTA_Z` of 0.1 Å or less) and a profile long enough for the field to decay. The integral is truncated at the last point, and B<sup>ind</sup><sub>z</sub> decays slowly (as the inverse cube of the distance for a ring current), so a short profile underestimates the ring current strength: for a ring of the size of benzene, a profile of about 20 Å is needed, and larger systems need longer profiles. To check the convergence, integrate the `.csv` file truncated at increasing distances and verify that the ring current strength no longer changes. For long profiles, use `GA_MAX` to divide each ring into several input files.
 
 ## NICS-XY-scan: horizontal profiles along the Cartesian axes
 
