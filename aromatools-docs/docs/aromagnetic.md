@@ -272,7 +272,7 @@ UNIQUE_RINGS   : 2 different ring type(s) for 7 ring(s)
   ring 0002 has no equivalent rings
 ```
 
-Only the operations that keep the z axis fixed (rotations about z and mirror planes that contain z) are used, because the profiles and the external field are defined along z. Therefore the rings that are grouped are always equivalent, also in non-planar molecules; at worst, fewer equivalences are found. In a molecule with a single ring (benzene) there is nothing to group, and the option has no effect. `amg get` (and `amg mo`) read `<NAME_MOLECULE>_unique_rings.txt` and, in `int_out.txt`, state which rings were not calculated and replicate for them the results of the ring that represents them. Use the same `INPUT.txt` in `amg run` and `amg get`.
+Only the operations that keep the z axis fixed (rotations about z and mirror planes that contain z) are used, because the profiles and the external field are defined along z. Therefore the rings that are grouped are always equivalent, also in non-planar molecules; at worst, fewer equivalences are found. In a molecule with a single ring (benzene) there is nothing to group, and the option has no effect. `amg get` (and `amg mo`) read `<NAME_MOLECULE>_unique_rings.txt` and, in `int_out.txt`, add after the results of each representative ring one sentence that lists the rings that were not calculated and gives their ring current strength and INICS, which are those of the representative ring. Use the same `INPUT.txt` in `amg run` and `amg get`.
 
 `BEGIN_VP` cannot be combined with `BEGIN_GRID` in the same file (use a separate `INPUT.txt` for the grid), but it can be combined with `BEGIN_HP` (see below).
 

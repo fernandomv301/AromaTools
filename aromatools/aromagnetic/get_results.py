@@ -421,7 +421,7 @@ def analyze_vertical_profile(cfg, name, program, xyz_file, n_real):
     ]
     if unique:
         n_eq = sum(len(v) for v in unique.values())
-        summary.append(f"UNIQUE_RINGS        : YES ({n_eq} ring(s) not calculated, results replicated)\n")
+        summary.append(f"UNIQUE_RINGS        : YES ({n_eq} ring(s) not calculated, equivalent by symmetry)\n")
     summary.append("\n")
 
     for prefix, out_files in sorted(groups.items()):
@@ -512,16 +512,15 @@ def analyze_vertical_profile(cfg, name, program, xyz_file, n_real):
         summary.append(f"1/mu0 factor            : {PROP_1_OVER_MU0:.10f}\n")
         summary.append(f"Total factor            : {factor_rc:.10f}\n")
         summary.append(f"=========== Ring current [nA/T]   : {current:.10f} ===========\n")
-        rc_line = f"=========== Ring current [nA/T]   : {current:.10f} ===========\n"
-        nics_line = None
+        nics_value = None
 
         # Romberg integration of NICS
         nics_valid = [(d, n) for d, n in zip(dist, nics) if not np.isnan(n)]
         if len(nics_valid) >= 2:
             d2, n2    = zip(*nics_valid)
             I_nics, itn = integrate_series(list(d2), list(n2))
-            nics_line = f"=========== Integral NICS [ppm·Å] : {I_nics:.10f} ===========\n"
-            summary.append(nics_line)
+            nics_value = I_nics
+            summary.append(f"=========== Integral NICS [ppm·Å] : {I_nics:.10f} ===========\n")
             summary.append(f"NICS Romberg iterations : {itn}\n")
         else:
             summary.append("Integral NICS [ppm·Å]   : not available (missing NICS values)\n")
@@ -532,18 +531,17 @@ def analyze_vertical_profile(cfg, name, program, xyz_file, n_real):
         ring_id = prefix[-4:]
         equivalents = unique.get(ring_id, [])
         if equivalents:
+            if len(equivalents) == 1:
+                eq_text = f"ring {equivalents[0]}"
+            else:
+                eq_text = "rings " + ", ".join(equivalents[:-1]) + f" and {equivalents[-1]}"
+            values = f"RCS = {current:.10f} nA/T"
+            if nics_value is not None:
+                values += f" and INICS = {nics_value:.10f} ppm·Å"
             summary.append(
-                f"Rings {', '.join(equivalents)} were not calculated: they are equivalent by "
-                f"symmetry to ring {ring_id}, so the results of {prefix} are replicated for them.\n\n"
+                f"Ring {ring_id} is equivalent by symmetry to {eq_text}, which were not calculated; "
+                f"the results of all of them are the same ({values}).\n\n"
             )
-        for eq in equivalents:
-            summary.append(f"{name}_ring{eq}\n")
-            summary.append("------------------------------------------\n")
-            summary.append(f"Equivalent by symmetry to ring {ring_id} ({prefix}): results replicated\n")
-            summary.append(rc_line)
-            if nics_line:
-                summary.append(nics_line)
-            summary.append("\n")
 
     with open("int_out.txt", "w", encoding="utf-8") as f:
         f.writelines(summary)
