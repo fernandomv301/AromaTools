@@ -240,9 +240,9 @@ def run_mo_profile(cfg, name, spec, others_labels, labels):
     "\n"
     ]
 
-    # Every ring is a single set of ghost atoms (NUM_GA points), so the parsers read it with
-    # da_max = NUM_GA; the external field of the vertical profile is fixed along z.
-    da_max = expected
+    # Every ring is read as one set of NUM_GA points, in files of GA_MAX ghost atoms (one file
+    # per ring if GA_MAX is not given); the external field of the vertical profile is fixed along z.
+    da_max = int(profile.get("GA_MAX", expected))
     Bext = np.array((0.0, 0.0, 1.0), float)
     for prefix in prefixes:
         print(f"[info] MO-profile: {prefix}")

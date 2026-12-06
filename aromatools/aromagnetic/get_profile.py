@@ -209,7 +209,15 @@ def run_vertical_profile(cfg, ats, coords, name, gen_flag, pseudo_pi_flag):
         all_profile_pts.extend([p.tolist() for p in pts])
 
         cfg_ring = dict(cfg_flat)
-        cfg_ring["da_max"] = max(1, int(len(pts)))
+        # GA_MAX (optional) splits the profile of every ring into several input files of at most
+        # GA_MAX ghost atoms; without it, each ring is a single file.
+        ga_max = vp_block.get("GA_MAX")
+        if ga_max is None:
+            cfg_ring["da_max"] = max(1, int(len(pts)))
+        else:
+            if isinstance(ga_max, bool) or not isinstance(ga_max, int) or ga_max < 1:
+                raise SystemExit("ERROR: GA_MAX in BEGIN_VP must be a positive integer.")
+            cfg_ring["da_max"] = ga_max
         cfg_ring["name_molecule"] = f"{name}_ring{rid:04d}"
         n_written = make_inputs(cfg_ring["name_molecule"], ats, pts, cfg_ring)
         print(

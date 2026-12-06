@@ -258,13 +258,14 @@ END_VP
 | `DELTA_Z` | Step between points (Å). Linear scale only | `0.1` |
 | `END` | Distance of the last point (Å). Logarithmic scale only | `5.0` |
 | `NUM_GA` | Number of ghost atoms of each profile | `100` |
+| `GA_MAX` | Maximum number of ghost atoms per input file. If the profile has more points, `amg run` splits it into several files (`<NAME_MOLECULE>_ring0000_0000`, `<NAME_MOLECULE>_ring0000_0001`, ...) that can be run separately | all the points in one file |
 | `BOND_TOL` | Tolerance (Å) added to the sum of the covalent radii to decide whether two atoms are bonded when the rings are detected | `0.4` |
 
 `BEGIN_VP` cannot be combined with `BEGIN_GRID` in the same file (use a separate `INPUT.txt` for the grid), but it can be combined with `BEGIN_HP` (see below).
 
 ### Results
 
-`amg run` creates the input files `<NAME_MOLECULE>_ring0000`, `<NAME_MOLECULE>_ring0001`, ... (one for each ring) and the file `<NAME_MOLECULE>_vprofiles.xyz` with the molecule and the ghost atoms. After running them, `amg get` writes, for each ring:
+`amg run` creates the input files `<NAME_MOLECULE>_ring0000`, `<NAME_MOLECULE>_ring0001`, ... (one for each ring; if `GA_MAX` is smaller than `NUM_GA`, each ring is split into the files `<NAME_MOLECULE>_ring0000_0000`, `<NAME_MOLECULE>_ring0000_0001`, ..., which are joined automatically by `amg get`) and the file `<NAME_MOLECULE>_vprofiles.xyz` with the molecule and the ghost atoms. After running them, `amg get` writes, for each ring:
 
 - a `.csv` file (`<NAME_MOLECULE>_ring0000.csv`) with the distance to the ring center, $B^{ind}_{z}$ and NICS, in ppm;
 - plots of $B^{ind}_{z}$ and NICS as a function of the distance (`.png`).
