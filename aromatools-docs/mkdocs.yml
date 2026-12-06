@@ -38,9 +38,7 @@ nav:
 
   - Methods and references: methods.md
 
-# The FAQ page is hidden until it has content. To publish it, add "- FAQ: faq.md" to the nav above.
-not_in_nav: |
-  faq.md
+  - FAQ: faq.md
 
 markdown_extensions:
   - attr_list

@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import math
+import numpy as np
 import pandas as pd
 import networkx as nx
 import plotly.graph_objects as go
@@ -108,6 +109,83 @@ def find_rings(G, max_size=8):
         dfs([start], 1)
 
     return [list(r) for r in rings]
+
+
+def find_equivalent_rings(symbols, coords, rings, tol=0.01):
+    """
+    Group the rings that are equivalent by symmetry.
+
+    Two rings are equivalent when a symmetry operation of the molecule (any rotation, reflection
+    or inversion of its point group) maps the atoms of one onto the atoms of the other. Their
+    bond lengths, and therefore their geometric indices, are then the same.
+
+    symbols, coords: ALL the atoms of the molecule (hydrogens included), as in the file.
+    rings: list of rings, each one a list of indices of those atoms.
+    Returns (orbits, point_group): the orbits are lists of positions in 'rings' (starting at 0, in
+    ascending order), the first one of each list being the representative ring.
+    """
+    n = len(rings)
+    singletons = [[i] for i in range(n)]
+    try:
+        from pymatgen.core import Molecule
+        from pymatgen.symmetry.analyzer import PointGroupAnalyzer
+        coords = np.asarray(coords, float)
+        mol = Molecule(list(symbols), coords)
+        pga = PointGroupAnalyzer(mol, tolerance=tol)
+        point_group = str(getattr(pga, "sch_symbol", "unknown"))
+        center = mol.center_of_mass
+        rotations = [np.array(op.rotation_matrix, float) for op in pga.get_symmetry_operations()]
+    except Exception:
+        return singletons, "unknown"
+
+    perms = []
+    for R in rotations:
+        moved = (coords - center) @ R.T + center
+        perm = []
+        for pos, sym in zip(moved, symbols):
+            d = np.linalg.norm(coords - pos, axis=1)
+            j = int(np.argmin(d))
+            if d[j] > max(tol, 1e-3) or symbols[j] != sym:
+                perm = None
+                break
+            perm.append(j)
+        if perm is not None:
+            perms.append(perm)
+
+    ring_sets = [frozenset(int(i) for i in r) for r in rings]
+    orbits, seen = [], set()
+    for i, ring in enumerate(ring_sets):
+        if i in seen:
+            continue
+        orbit = [j for j, other in enumerate(ring_sets)
+                 if any(frozenset(perm[a] for a in ring) == other for perm in perms)]
+        orbit = sorted(set(orbit) | {i})
+        seen.update(orbit)
+        orbits.append(orbit)
+    return orbits, point_group
+
+
+def _join_numbers(numbers):
+    """[1, 2, 3] -> '1, 2 and 3'"""
+    labels = [str(k) for k in numbers]
+    return labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
+
+
+def report_equivalent_rings(elements, df_atoms, rings, atom_to_node):
+    """Print which of the rings are equivalent by symmetry (the indices are still computed for all)."""
+    if len(rings) < 2:
+        return
+    node_to_atom = {node: number - 1 for number, node in atom_to_node.items()}
+    full_rings = [[node_to_atom[a] for a in ring] for ring in rings]
+    coords = df_atoms[["X", "Y", "Z"]].to_numpy(float)
+    orbits, point_group = find_equivalent_rings(elements, coords, full_rings)
+    if all(len(o) == 1 for o in orbits):
+        return
+    print(f"\nSymmetry: point group {point_group}; {len(orbits)} different ring type(s) for {len(rings)} ring(s).")
+    for orbit in orbits:
+        if len(orbit) > 1:
+            print(f"Ring {orbit[0] + 1} is equivalent by symmetry to ring(s) "
+                  f"{_join_numbers([j + 1 for j in orbit[1:]])}; their indices are the same.")
 
 
 def order_ring_nodes(G, ring):
@@ -412,6 +490,8 @@ def main():
     print(df_main[cols].to_string())
     print("\n" + "=" * 50)
     print(df_bonds.to_string())
+    if manual_rings is None:
+        report_equivalent_rings(elements, df_atoms, rings, atom_to_node)
 
     base = fileout.rsplit(".", 1)[0]
     df_main[cols].to_csv(f"{base}_indices.csv", index=False)

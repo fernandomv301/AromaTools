@@ -29,10 +29,21 @@ Numbers in brackets refer to the [reference list](#reference-list) at the end of
 | Induced magnetic field (B<sup>ind</sup>) | Graphical representation of the induced magnetic field under an external field | [14] |
 | σ and π contributions to B<sup>ind</sup> | Separation of the σ and π contributions to the induced magnetic field | [15] |
 | Ring current strength | Integration of the shielding tensor along a profile of dummy atoms, using the Ampère–Maxwell law | [16] |
-| Pseudo-π model | π-electron magnetic response from a hydrogen-atom model of the carbon framework | [17] |
+| Molecular orbital decomposition | Partition of the shielding tensor (and, therefore, of B<sup>ind</sup>, NICS, INICS and the ring current strength) into the contributions of groups of canonical molecular orbitals, with the natural chemical shielding analysis of NBO6 (Gaussian only) | [43,44] |
+| Pseudo-π model | π-electron magnetic response from a hydrogen-atom model of the carbon framework; its use for ring current strengths is described in [46] | [17,46] |
 
 !!! note
-    The induced magnetic field is evaluated from the shielding tensor [18] obtained with Gaussian [19] or ORCA [20,21,22], which are the programs that perform the magnetic calculations.
+    The induced magnetic field is evaluated from the shielding tensor [18] obtained with Gaussian [19] or ORCA [20,21,22], which are the programs that perform the magnetic calculations, using gauge-including atomic orbitals (GIAO) [47,48,49]. AroMagnetic builds on the Aromagnetic program [45], which computes B<sup>ind</sup> and its orbital contributions from the shielding tensor on symmetry-reduced grids.
+
+### Methods under development
+
+| Method | Description | References |
+|--------|-------------|------------|
+| NICS2BC | Bond currents obtained from NICS values; it is planned for a future version of AroMagnetic | [50] |
+
+### Support in the implementation
+
+The following are not aromaticity descriptors, but they are part of how AroMagnetic works. The detection of the rings that are equivalent by symmetry (`UNIQUE_RINGS`) uses the point-group analysis of pymatgen [56], and the molecular geometries are handled with ASE [55].
 
 ---
 
@@ -69,6 +80,12 @@ PySCF [37] is used to run the calculations from scratch, and wavefunction files 
 ### General reviews
 
 To become familiar with the electronic aromaticity indices without reading the original paper of each one, see the reviews [41,42].
+
+---
+
+## Python libraries
+
+AromaTools also relies on NumPy [51], pandas [52], Matplotlib [53] and NetworkX [54], in addition to ASE [55] and pymatgen [56] (mentioned above), which are installed automatically with the package.
 
 ---
 
@@ -116,3 +133,17 @@ To become familiar with the electronic aromaticity indices without reading the o
 40. Matito, E.; Solà, M.; Salvador, P.; Duran, M. Electron Sharing Indexes at the Correlated Level. Application to Aromaticity Measures. *Faraday Discuss.* **2007**, *135*, 325–345. DOI: 10.1039/b605086g.
 41. Feixas, F.; Matito, E.; Poater, J.; Solà, M. Quantifying aromaticity with electron delocalization measures. *Chem. Soc. Rev.* **2015**, *44*, 6434–6451. DOI: 10.1039/C5CS00066A.
 42. Casademont-Reig, I.; Ramos-Cordoba, E.; Torrent-Sucarrat, M.; Matito, E. Aromaticity descriptors based on electron delocalization. In *Aromaticity: Modern Computational Methods and Applications*; Fernández, I., Ed.; Elsevier: The Netherlands, 2021; pp 235–259. DOI: 10.1016/B978-0-12-822723-7.00007-8.
+43. Bohmann, J. A.; Weinhold, F.; Farrar, T. C. Natural chemical shielding analysis of nuclear magnetic resonance shielding tensors from gauge-including atomic orbital calculations. *J. Chem. Phys.* **1997**, *107*, 1173–1184.
+44. Glendening, E. D.; Landis, C. R.; Weinhold, F. NBO 6.0: Natural Bond Orbital Analysis Program. *J. Comput. Chem.* **2013**, *34*, 1429–1437.
+45. Orozco-Ic, M.; Cabellos, J. L.; Merino, G. *Aromagnetic*; Cinvestav-Mérida: Mérida, Mexico, 2016.
+46. Orozco-Ic, M.; Dimitrova, M.; Barroso, J.; Sundholm, D.; Merino, G. Magnetically Induced Ring-Current Strengths of Planar and Nonplanar Molecules: New Insights from the Pseudo-π Model. *J. Phys. Chem. A* **2021**, *125*, 5753–5764.
+47. London, F. Théorie quantique des courants interatomiques dans les combinaisons aromatiques. *J. Phys. Radium* **1937**, *8*, 397–409.
+48. Ditchfield, R. Self-Consistent Perturbation Theory of Diamagnetism: I. A Gauge-Invariant LCAO Method for N.M.R. Chemical Shifts. *Mol. Phys.* **1974**, *27*, 789–807.
+49. Wolinski, K.; Hinton, J. F.; Pulay, P. Efficient implementation of the gauge-independent atomic orbital method for NMR chemical shift calculations. *J. Am. Chem. Soc.* **1990**, *112*, 8251–8260.
+50. Paenurk, E.; Gershoni-Poranne, R. Simple and efficient visualization of aromaticity: bond currents calculated from NICS values. *Phys. Chem. Chem. Phys.* **2022**, *24*, 8631–8644. DOI: 10.1039/D1CP05757J.
+51. Harris, C. R.; Millman, K. J.; van der Walt, S. J.; *et al.* Array programming with NumPy. *Nature* **2020**, *585*, 357–362.
+52. McKinney, W. Data Structures for Statistical Computing in Python. In *Proceedings of the 9th Python in Science Conference*; 2010; pp 56–61.
+53. Hunter, J. D. Matplotlib: A 2D Graphics Environment. *Comput. Sci. Eng.* **2007**, *9*, 90–95.
+54. Hagberg, A. A.; Schult, D. A.; Swart, P. J. Exploring Network Structure, Dynamics, and Function using NetworkX. In *Proceedings of the 7th Python in Science Conference*; 2008; pp 11–15.
+55. Larsen, A. H.; Mortensen, J. J.; Blomqvist, J.; *et al.* The atomic simulation environment—a Python library for working with atoms. *J. Phys.: Condens. Matter* **2017**, *29*, 273002.
+56. Ong, S. P.; Richards, W. D.; Jain, A.; *et al.* Python Materials Genomics (pymatgen): A robust, open-source python library for materials analysis. *Comput. Mater. Sci.* **2013**, *68*, 314–319.

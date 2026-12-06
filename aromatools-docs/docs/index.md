@@ -31,7 +31,7 @@ AromaTools integrates multiple descriptors commonly used to characterize aromati
 - Integral NICS (INICS)  
 - Induced magnetic field (B<sup>ind</sup>)  
 - Ring current strength (Ampère–Maxwell approach)  
-- Molecular orbital decomposition of the shielding tensor (Gaussian only)  
+- Molecular orbital decomposition of the shielding tensor, B<sup>ind</sup>, NICS, INICS and ring current strength (Gaussian only)  
 - Pseudo-π model implementation for π-electron magnetic response analysis  
 - Generation of scalar fields (.cube) and visualization grids (.vtk)  
 
@@ -58,6 +58,8 @@ These descriptors provide complementary perspectives on electron delocalization 
 The code is designed to minimize manual intervention and reduce sources of error:
 
 - Automatic detection of molecular rings
+- Automatic detection of rings that are equivalent by symmetry (reported by AroGeometric; AroMagnetic can calculate only one ring of each type with `UNIQUE_RINGS`)
+- Division of long profiles of dummy atoms into several input files (AroMagnetic, `GA_MAX`)
 - Automatic construction of spatial grids
 - Automatic molecular orientation based on principal moments of inertia
 - Automated preparation of quantum chemistry inputs
@@ -134,7 +136,6 @@ AromaTools is under active development and several new features are currently be
 
 Planned improvements for upcoming versions include:
 
-- Detection of equivalent rings to reduce computational cost
 - Multi-system HOMA index calculation
 
 **AroMagnetic**
@@ -143,7 +144,9 @@ Planned improvements for upcoming versions include:
 
 - Implementation of workflows compatible with **Turbomole**
 - Calculation of **Bind** and **NICS** decomposed by molecular orbital (MO) with ORCA
-- Implementation of the **NICS2BC** methodology for the visualization of current pathways derived from NICS data
+- Implementation of the **NICS2BC** methodology [[Paenurk and Gershoni-Poranne, 2022]](methods.md#reference-list) for the visualization of current pathways and the calculation of ring current strengths derived from NICS data
+- Implementation of workflows compatible with **ADF** and other electronic structure programs
+- Calculation of the magnetic response of AroMagnetic with **PySCF**
 - Improved exploitation of **molecular symmetry** in the profile module and **NICS-scan**
 - Support for reading output files (.out, .log) from ORCA and Gaussian, and other ASE-compatible formats
 
@@ -154,6 +157,12 @@ These developments aim to improve the interpretation of magnetic response descri
 **AroElectronic**
 
 The electronic criteria are now available in the AroElectronic module, which uses [ESIpy](https://github.com/jgrebol/ESIpy) to compute the indices and allows AromaTools to provide a unified framework combining geometric, magnetic, and electronic criteria. This integration facilitates comparison of the different aromaticity criteria and provides deeper insight into the nature of cyclic electron delocalization.
+
+---
+
+## Support
+
+AromaTools will keep being maintained and extended. If you have questions, find a problem or need help to use the program, write to **aromatoolsoftware@gmail.com**; you can also open an issue in the [GitHub repository](https://github.com/fernandomv301/AromaTools).
 
 ---
 

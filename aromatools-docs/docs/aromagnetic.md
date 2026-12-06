@@ -21,7 +21,7 @@ AroMagnetic implements the following magnetic descriptors:
 - NICS-3D
 - INICS (integral NICS)
 - Ring current strength (Ampère–Maxwell law)
-- MO decomposition of the magnetic response (Gaussian only)
+- MO decomposition of the magnetic response (Gaussian only), including the ring current strength and the INICS of each group of orbitals
 - Pseudo-π model
 
 ### Automation features
@@ -33,6 +33,8 @@ AroMagnetic implements the following magnetic descriptors:
 - Automatic generation of .cube files
 - Conversion from .cube to .vtk format
 - Numerical integration of profiles
+- Detection of rings that are equivalent by symmetry (`UNIQUE_RINGS`), to calculate only one ring of each type
+- Division of long profiles into several input files (`GA_MAX`)
 - Algebraic operations on scalar fields (.cube/.vtk)
 
 ---
@@ -246,7 +248,10 @@ NUM_GA      100                  # Number of ghost atoms per ring
 # Only for Logarithmic scale:
 # END       5.0
 
-# BOND_TOL  0.4                  # Optional: tolerance (Å) of the ring detection
+# GA_MAX        67               # Optional: maximum number of ghost atoms per input file
+# UNIQUE_RINGS  YES              # Optional: calculate only one ring of each group of equivalent rings
+# SYM_TOL       0.01             # Optional: tolerance (Å) of the symmetry search
+# BOND_TOL      0.4              # Optional: tolerance (Å) of the ring detection
 
 END_VP
 ```
@@ -275,6 +280,20 @@ UNIQUE_RINGS   : 2 different ring type(s) for 7 ring(s)
 Only the operations that keep the z axis fixed (rotations about z and mirror planes that contain z) are used, because the profiles and the external field are defined along z. Therefore the rings that are grouped are always equivalent, also in non-planar molecules; at worst, fewer equivalences are found. In a molecule with a single ring (benzene) there is nothing to group, and the option has no effect. `amg get` (and `amg mo`) read `<NAME_MOLECULE>_unique_rings.txt` and, in `int_out.txt`, add after the results of each representative ring one sentence that lists the rings that were not calculated and gives their ring current strength and INICS, which are those of the representative ring. Use the same `INPUT.txt` in `amg run` and `amg get`.
 
 `BEGIN_VP` cannot be combined with `BEGIN_GRID` in the same file (use a separate `INPUT.txt` for the grid), but it can be combined with `BEGIN_HP` (see below).
+
+### Recommended settings and validation
+
+For the ring current strength, use a profile that starts at the ring center and is long enough for the integral to converge. A profile of 201 points with a step of 0.1 Å (`START 0.0`, `DELTA_Z 0.1`, `NUM_GA 201`, 20 Å) is a good choice for rings of the size of benzene. Since Gaussian can be slow or refuse inputs with many ghost atoms, divide it with `GA_MAX 67`, which gives three input files per ring. The ring current strength is positive for diatropic currents (aromatic) and negative for paratropic ones (antiaromatic).
+
+As a reference, the following values were obtained with CAM-B3LYP/def2-TZVP (Gaussian 16), with profiles of 20 Å, for benzene and coronene in the ground state (S₀) (for coronene, `UNIQUE_RINGS YES` was used):
+
+| System | Ring | Ring current strength (nA/T) | INICS (ppm·Å) |
+|--------|------|------------------------------|---------------|
+| Benzene | – | 12.00 | −23.74 |
+| Coronene | central | 10.94 | −23.95 |
+| Coronene | outer | 16.73 | −35.55 |
+
+The value of benzene agrees with the ring current strength of about 12 nA/T obtained from current-density calculations [[16]](methods.md#reference-list). In coronene the integral had not fully converged at 20 Å (it still grew by about 0.3 nA/T between 15 and 20 Å), so its values are slightly underestimated, by about 2–3%.
 
 ### Results
 

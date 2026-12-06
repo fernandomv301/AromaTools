@@ -11,6 +11,7 @@ The module provides an automated workflow for detecting molecular rings, evaluat
 AroGeometric automatically:
 
 - Detects molecular rings
+- Detects the rings that are equivalent by symmetry
 - Constructs the molecular graph
 - Computes bond distances
 - Evaluates geometric aromaticity indices
@@ -97,11 +98,22 @@ benzene_indices.csv
 benzene_bonds.csv
 ```
 
-The program then asks whether you want to open the interactive 3D visualization:
+When the rings are detected automatically, the program also reports the rings that are equivalent by symmetry (see below). The program then asks whether you want to open the interactive 3D visualization:
 
 ```
 Show 3D visualization? [y/n]:
 ```
+
+### Rings equivalent by symmetry
+
+In symmetric molecules, several rings are the same ring repeated by a symmetry operation. After the tables, AroGeometric finds the point group of the molecule and tells you which rings are equivalent, so you do not have to compare their rows one by one. For coronene, for example:
+
+```
+Symmetry: point group D6h; 2 different ring type(s) for 7 ring(s).
+Ring 1 is equivalent by symmetry to ring(s) 2, 3, 4, 5 and 6; their indices are the same.
+```
+
+Two rings are equivalent when a symmetry operation of the molecule (rotation, reflection or inversion) maps the atoms of one onto the atoms of the other, hydrogens included. The detection uses a tolerance of 0.01 Å, so it requires a geometry that is symmetric within that tolerance: in a slightly distorted structure the rings are not grouped, and nothing is printed. The indices of all the rings are always calculated and saved; the message is only informative. It is not shown when there is a single ring, when no ring is equivalent to another, or when you give the ring manually.
 
 ---
 
@@ -115,7 +127,8 @@ The module follows these steps:
 4. Compute bond distances.
 5. Evaluate aromaticity indices.
 6. Print and save the results.
-7. Generate the visualization (optional).
+7. Find the rings that are equivalent by symmetry (automatic detection of rings only).
+8. Generate the visualization (optional).
 
 ---
 
