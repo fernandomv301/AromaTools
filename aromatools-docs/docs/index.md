@@ -132,12 +132,6 @@ Martínez-Villarino, F.; Grèbol-Tomàs, J.; Salvador, P.; Orozco-Ic, M.; Matito
 
 AromaTools is under active development and several new features are currently being implemented to expand the scope of aromaticity analysis.
 
-**AroGeometric**
-
-Planned improvements for upcoming versions include:
-
-- Multi-system HOMA index calculation
-
 **AroMagnetic**
 
 Planned improvements for upcoming versions include:
