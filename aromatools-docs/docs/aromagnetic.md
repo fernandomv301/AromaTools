@@ -178,6 +178,8 @@ The induced magnetic field ($B^{ind}_{z}$) calculated on the grid can be display
 - **Isolines** (contour lines): lines of constant $B^{ind}_{z}$ drawn on a plane, usually a plane that crosses the ring perpendicular to the molecular plane, or a plane parallel to the ring at a given height. They show the sign and the decay of the field in a two-dimensional section.
 - **Isosurfaces**: surfaces of constant $B^{ind}_{z}$ in three dimensions. Two surfaces, one for a positive and one for a negative value, enclose the deshielding and shielding regions, respectively, and give a global view of the shape of the response.
 
+The isosurfaces of NICS are the iso-chemical shielding surfaces (ICSS) introduced by Klod and Kleinpeter [[56]](methods.md#reference-list); together with those of $B^{ind}$ they give a three-dimensional picture of the magnetic response.
+
 <!-- The two headings below are hidden until they have content. To publish them, move the
      heading out of the comment and add the figures under it.
 
@@ -196,6 +198,17 @@ The induced magnetic field ($B^{ind}_{z}$) calculated on the grid can be display
 
      Add here the figures of systems whose results have not been published yet.
      For each system, write its name and, if it applies, a note such as "unpublished results". -->
+
+### Operations between grids
+
+Scalar fields calculated on the same grid can be added or subtracted point by point, using their `.cube` files or their `.vtk` files (both files must be of the same type and have the same dimensions):
+
+```text
+amg add field1.cube field2.cube
+amg sub field1.cube field2.cube
+```
+
+The result is saved in the current folder as `sum_field1.cube_field2.cube` or `rest_field1.cube_field2.cube`, respectively, and it can be visualized like any other field. Differences between fields show, for example, how the pseudo-π model departs from the true π contribution to $B^{ind}_{z}$: Orozco-Ic et al. [[45]](methods.md#reference-list) subtract the pseudo-π field from the true π field of benzene and cyclobutadiene, both computed on the same grid.
 
 
 ## Vertical profiles: INICS and ring current strength
