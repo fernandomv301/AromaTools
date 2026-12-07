@@ -86,7 +86,7 @@ The ring current strength is obtained by integrating B<sup>ind</sup><sub>z</sub>
 
 ### Gaussian is slow, or it rejects my input, because of the number of dummy atoms
 
-Divide each profile into several input files with `GA_MAX` in the `BEGIN_VP` block (for example, `GA_MAX 67` gives three files for 201 points). Run them separately, for instance as independent jobs on a cluster; `amg get` joins them automatically.
+Divide each profile into several input files with `GA_MAX` in the `BEGIN_VP` block (for example, `GA_MAX 80` gives three files for 201 points, with 80, 80 and 41 ghost atoms). Run them separately, for instance as independent jobs on a cluster; `amg get` joins them automatically.
 
 ### My molecule is symmetric: do I need to calculate all the rings?
 

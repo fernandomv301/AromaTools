@@ -261,7 +261,7 @@ NUM_GA      100                  # Number of ghost atoms per ring
 # Only for Logarithmic scale:
 # END       5.0
 
-# GA_MAX        67               # Optional: maximum number of ghost atoms per input file
+# GA_MAX        80               # Optional: maximum number of ghost atoms per input file
 # UNIQUE_RINGS  YES              # Optional: calculate only one ring of each group of equivalent rings
 # SYM_TOL       0.01             # Optional: tolerance (Å) of the symmetry search
 # BOND_TOL      0.4              # Optional: tolerance (Å) of the ring detection
@@ -296,7 +296,7 @@ Only the operations that keep the z axis fixed (rotations about z and mirror pla
 
 ### Recommended settings and validation
 
-For the ring current strength, use a profile that starts at the ring center and is long enough for the integral to converge. A profile of 201 points with a step of 0.1 Å (`START 0.0`, `DELTA_Z 0.1`, `NUM_GA 201`, 20 Å) is a good choice for rings of the size of benzene. Since Gaussian can be slow or refuse inputs with many ghost atoms, divide it with `GA_MAX 67`, which gives three input files per ring. The ring current strength is positive for diatropic currents (aromatic) and negative for paratropic ones (antiaromatic).
+For the ring current strength, use a profile that starts at the ring center and is long enough for the integral to converge. A profile of 201 points with a step of 0.1 Å (`START 0.0`, `DELTA_Z 0.1`, `NUM_GA 201`, 20 Å) is a good choice for rings of the size of benzene. Since Gaussian can be slow or refuse inputs with many ghost atoms, divide it with `GA_MAX 80`, which gives three input files per ring. The ring current strength is positive for diatropic currents (aromatic) and negative for paratropic ones (antiaromatic).
 
 As a reference, the following values were obtained with CAM-B3LYP/def2-TZVP (Gaussian 16), with profiles of 20 Å, for benzene and coronene in the ground state (S₀) (for coronene, `UNIQUE_RINGS YES` was used):
 
