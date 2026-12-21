@@ -40,6 +40,9 @@ Main capabilities:
 
  • Generation of scalar fields (.cube) and visualization grids (.vtk)
 
+ • Magnetically induced current density (.vti) with the GIMIC method
+      (Gaussian only, closed and open shell)
+
 These tools enable quantitative characterization of aromaticity,
 antiaromaticity and magnetic response in molecular systems.
 
@@ -67,7 +70,7 @@ Citation:
 Available workflows:
 
    amg run [INPUT]    -> generate inputs from INPUT.txt (or from the file INPUT)
-   amg get            -> compute NICS / Bind / integrals
+   amg get            -> compute NICS / Bind / integrals / current density
    amg mo             -> MO decomposition analysis
    amg rings          -> show ring numbering for RING_PATH
    amg reset          -> remove generated files
@@ -100,12 +103,23 @@ def _detect_build_mode(cfg):
     has_vp   = "VP"   in cfg and bool(cfg["VP"])
     has_hp   = "HP"   in cfg and bool(cfg["HP"])
 
+    has_jvec = "JVEC" in cfg
+
+    if has_jvec:
+        if has_grid or has_vp or has_hp:
+            raise SystemExit(
+                "ERROR: BEGIN_JVEC cannot be used together with BEGIN_GRID, BEGIN_VP or BEGIN_HP.\n"
+                "Use separate INPUT.txt files for each calculation type."
+            )
+        return "JVEC"
+
     if not has_grid and not has_vp and not has_hp:
         raise SystemExit(
             "ERROR: INPUT.txt must contain at least one of:\n"
             "  BEGIN_GRID … END_GRID\n"
             "  BEGIN_VP   … END_VP\n"
-            "  BEGIN_HP   … END_HP"
+            "  BEGIN_HP   … END_HP\n"
+            "  BEGIN_JVEC … END_JVEC"
         )
 
     if has_grid and (has_vp or has_hp):
@@ -180,6 +194,10 @@ def run_work():
         from .get_profile import main as _main
         _main()
 
+    elif mode == "JVEC":
+        from .jvec import run as _main
+        _main()
+
 
 def run_analysis(interactive=False):
     """amg get — parse QC outputs, generate CSVs, plots, and integrals."""
@@ -193,6 +211,10 @@ def run_analysis(interactive=False):
     elif mode == "PROFILE":
         from .get_results import main as _main
         _main(interactive=interactive)
+
+    elif mode == "JVEC":
+        from .jvec import get as _main
+        _main()
 
 
 def run_rings():

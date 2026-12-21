@@ -20,6 +20,8 @@ _KEEP_STRING_KEYS = {
     "PROGRAM",
     "MOLECULAR_COORDINATES",
     "SCALE",
+    "MAGNETIC_FIELD",
+    "FCHK_FILE",
 }
 
 # Names used up to version 0.2.54, still accepted
@@ -244,6 +246,8 @@ def read_input(filepath: Optional[Union[str, Path]] = None):
         config["VP"] = blocks["VP"]
     if "HP" in blocks:
         config["HP"] = blocks["HP"]
+    if "JVEC" in blocks:
+        config["JVEC"] = blocks["JVEC"]
     if "ORBITALS" in blocks:
         config["ORBITALS"] = blocks["ORBITALS"]
     if "ORCA_BLOCK" in blocks:

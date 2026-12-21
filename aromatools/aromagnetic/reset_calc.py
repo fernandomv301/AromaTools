@@ -27,6 +27,8 @@ def main():
         "*.out",
         "*.cube",
         "*.vtk",
+        "jvec.vti",
+        "*_oriented.cml",
     ]
 
     files_to_delete = []

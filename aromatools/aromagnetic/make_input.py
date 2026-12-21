@@ -26,6 +26,7 @@ PSEUDO_PI                 NO                        # YES or NO
 #   BEGIN_GRID                 -> grid (cannot be combined with VP or HP)
 #   BEGIN_VP                   -> vertical profiles (INICS and ring current strength)
 #   BEGIN_HP                   -> NICS_SCAN_XY and/or NICS_SCAN_RINGS (can be combined with VP)
+#   BEGIN_JVEC                 -> current density, GIMIC method (Gaussian only, cannot be combined)
 
 # --------------------------------
 #      GRID (Grid generation)
@@ -72,6 +73,21 @@ NICS_SCAN_RINGS  YES                                # YES or NO
 RING_PATH        AUTO                               # AUTO, or ring numbers in order (see: amg rings)
 
 END_HP
+
+# --------------------------------
+#   Current density (GIMIC method)
+# --------------------------------
+
+# Requires PROGRAM GAUSSIAN and, for example,
+# KEYWORD_LINE B3LYP/def2TZVP NMR Int=NoBasisTransform IOp(10/33=2) Symmetry=None
+
+BEGIN_JVEC
+
+SPACING          0.25                               # Å
+MARGIN           4.0                                # Å
+MAGNETIC_FIELD   0 0 1                              # direction of the external field
+
+END_JVEC
 
 # --------------------------------
 #        Orbital Partition
