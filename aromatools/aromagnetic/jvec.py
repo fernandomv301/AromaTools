@@ -1,7 +1,5 @@
 import os
 import re
-import shutil
-import subprocess
 from math import comb
 
 import numpy as np
@@ -216,7 +214,7 @@ def run():
     print(f"Oriented molecule   : {xyz} (angstrom), {cml} (bohr)")
     print("\nNext steps:")
     print(f"  1. Run Gaussian with {inp}")
-    print(f"  2. formchk {name}_jvec.chk {name}_jvec.fchk")
+    print(f"  2. Convert {name}_jvec.chk into {name}_jvec.fchk")
     print("  3. amg get")
 
 
@@ -511,18 +509,16 @@ def _locate_fchk(settings):
             break
 
     checkpoint = stem + ".chk"
-    outdated = os.path.isfile(path) and os.path.isfile(checkpoint) and os.path.getmtime(checkpoint) > os.path.getmtime(path)
-    if os.path.isfile(checkpoint) and (outdated or not os.path.isfile(path)) and shutil.which("formchk"):
-        print(f"[info] Converting {checkpoint} with formchk")
-        subprocess.run(["formchk", checkpoint, path], check=True)
+    if not os.path.isfile(path):
+        raise SystemExit(
+            f"ERROR: {path} not found.\n"
+            f"Run Gaussian and convert {checkpoint} into {path}."
+        )
 
-    if os.path.isfile(path):
-        return path
+    if os.path.isfile(checkpoint) and os.path.getmtime(checkpoint) > os.path.getmtime(path):
+        print(f"[WARNING] {checkpoint} is newer than {path}. If you ran Gaussian again, convert it again.")
 
-    raise SystemExit(
-        f"ERROR: {path} not found.\n"
-        f"Run Gaussian and then: formchk {checkpoint} {path}"
-    )
+    return path
 
 
 def get():
